@@ -1,16 +1,18 @@
 from fastapi import FastAPI, Request, Response
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-from pypinyin import lazy_pinyin,Style
+from pypinyin import lazy_pinyin, Style
 from snownlp import SnowNLP
-from datetime import datetime,timezone
+from datetime import datetime, timezone
 from storage import init_db, save_record, get_history
 import uuid
 import os
 from dotenv import load_dotenv
+
 load_dotenv()
 
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS").split(",")
+
 
 def get_session_id(request: Request, response: Response) -> str:
     sid = request.cookies.get("session_id")  # 先看有没有纸条
@@ -26,17 +28,18 @@ def get_session_id(request: Request, response: Response) -> str:
         )
     return sid
 
+
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["GET","POST"],
+    allow_methods=["GET", "POST"],
     allow_credentials=True,
 )
 init_db()
 profile = {
     "heroTitle": "关于我",
-    "heroSubtitle": "项目，创意，灵感，心得，我的作品",
+    "heroSubtitle": "灵感，创意，作品，心得",
     "featuredWork": {
         "kicker": "作品",
         "title": "文字实验室",
