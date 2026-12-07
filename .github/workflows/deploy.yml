@@ -45,11 +45,7 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
-      - name: 上传前端构建产物
-        env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
-        run: rsync -avz --delete out/ "$server:zero-to-hero/out/"
-
+        
       - name: 在 Ubuntu 上更新后端
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
@@ -72,5 +68,12 @@ jobs:
             curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
               http://127.0.0.1:8000/api/profile -o /dev/null
           UBUNTU
+
+      - name: 上传前端构建产物
+        env:
+          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: rsync -avz --delete out/ "$server:zero-to-hero/out/"
+
+      
 
 
