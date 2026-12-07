@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: textlab-production
+  cancel-in-progress: false
+
+
 jobs:
   publish:
     runs-on: ubuntu-24.04
@@ -65,8 +70,23 @@ jobs:
 
             backend/.venv/bin/pip install -r backend/requirements.txt
             sudo -n /usr/bin/systemctl restart zero-backend
-            curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
-              http://127.0.0.1:8000/api/profile -o /dev/null
+
+            ready=0
+            for i in $(seq 1 30); do
+              if curl -fsS --max-time 2 \
+                http://127.0.0.1:8000/api/profile -o /dev/null; then
+                ready=1
+                break
+              fi
+              sleep 1
+            done
+
+            if [ "$ready" -ne 1 ]; then
+              echo "backend did not become ready in 30 seconds"
+              sudo -n /usr/bin/systemctl status zero-backend --no-pager -l || true
+              sudo -n /usr/bin/journalctl -u zero-backend -n 100 --no-pager || true
+              exit 1
+            fi
           UBUNTU
 
       - name: 上传前端构建产物
