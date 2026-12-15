@@ -1,6 +1,6 @@
 # 阶段 4：看板、模型页面与作品集交付
 
-> 状态：前端页面、浏览器 E2E、CI 编排、部署模板与本地队列/模型报告已完成；GitHub 远端 CI 与线上发布尚未执行。
+> 状态：前端页面、浏览器 E2E、GitHub Actions 远端 CI、安全部署与线上发布均已完成（PR #1，main run `49501627969` / deploy run `49501955260`）。
 
 ## 1. 阶段目标
 
@@ -95,7 +95,7 @@
 - 集成修复：API 客户端读取后端 `code` 字段；JobsView 重试按钮只在存在失败项且任务非 running 时展示；移除了 button 上错误的 `listitem` 角色；本地评测脚本补包路径。
 - 前端默认构建不注入 GA，模型页在无 metrics 时显示未评测提示；历史与看板只展示脱敏结果。
 - 工程模板：`deploy/` 已包含 Nginx、systemd、备份恢复和原子发布/回滚脚本，但 Windows 上未运行 `nginx -t`、`systemd-analyze verify` 或真实备份恢复演练，线上部署尚未执行。过程记录见 `docs/repairs/README.md`。
-- 尚未完成：GitHub Actions 远端运行、真机/Firefox/WebKit/屏幕阅读器审计、线上 Linux 队列压测与发布后验收。
+- 尚未完成：真机/Firefox/WebKit/屏幕阅读器审计、外部告警平台、故意失败回滚演练与线上 Linux 多进程队列压测；公网单条分析与资源读数已完成。
 
 ## 7. 验收清单
 

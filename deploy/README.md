@@ -1,6 +1,7 @@
 # TextLab 部署模板与操作说明
 
-> 本文与 `deploy/` 下文件均为待审查模板，**尚未应用到线上服务器**。实际执行涉及创建系统用户、sudoers、SSH、UFW、Nginx、systemd、生产数据库迁移和备份恢复，必须逐项获得用户确认。
+> 2026-12-15：本目录模板已应用到线上服务器，实际域名为 `asdfq.de5.net`，运行时目录为 `/opt/textlab/current`，发布账号为受限 `deployer`，服务账号为无 sudo `textlab`。过程记录见 `docs/repairs/deployment-rollout.md`。
+> 后续修改仍应先审查、备份并在 staging 验证，再执行发布。
 
 ## 目标布局
 
@@ -120,6 +121,15 @@ sudo /usr/local/lib/textlab/activate-release.sh \
   --backup-file /var/backups/textlab/<recent>.dump
 ```
 
+自动发布可让脚本先生成并验证最新备份：
+
+```bash
+sudo /usr/local/lib/textlab/activate-release.sh \
+  --release "$GITHUB_SHA" \
+  --apply-migrations \
+  --create-backup
+```
+
 脚本会拒绝超过 48 小时的备份或无法通过 `pg_restore --list` 的dump，随后执行：
 
 1. Alembic `upgrade head`，失败则不改 `current`。
@@ -145,11 +155,11 @@ sudo /usr/local/lib/textlab/activate-release.sh \
 
 ## 上线前检查表
 
-- [ ] 在隔离 PostgreSQL 16 上完成备份、恢复到独立库和计数核对。
-- [ ] `nginx -t` 通过，并对响应头、限流、API 白名单、日志不含 query string 做外部检查。
-- [ ] `systemd-analyze verify` 通过；`textlab` 用户无法 sudo。
-- [ ] UFW 仅放行 22/80/443，8000 与 5432 只监听 loopback。
-- [ ] production backup 已生成并验证可读，备份年龄小于 48 小时。
-- [ ] Alembic `upgrade head` 在克隆/快照环境通过，记录迁移前后行数。
-- [ ] 发布后验证 `/api/health/ready`、`/api/models`、一次分析任务与 worker RSS。
+- [x] 在隔离 PostgreSQL 16 上完成备份、恢复到独立库和计数核对。
+- [x] `nginx -t` 通过，并对响应头、限流、API 白名单、日志不含 query string 做外部检查。
+- [x] `systemd-analyze verify` 通过；`textlab` 用户无法 sudo。
+- [x] UFW 仅放行 22/80/443，8000 与 5432 只监听 loopback。
+- [x] production backup 已生成并验证可读，备份年龄小于 48 小时。
+- [x] Alembic `upgrade head` 在克隆/快照环境通过，记录迁移前后行数。
+- [x] 发布后验证 `/api/health/ready`、`/api/models`、一次分析任务与 worker RSS。
 - [ ] 失败演练：故意使 readiness 失败，确认软链回到上一 release。

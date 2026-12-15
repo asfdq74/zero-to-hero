@@ -8,6 +8,7 @@
 - [后端测试与队列工程](backend-tests.md)
 - [前端 Playwright E2E](frontend-e2e.md)
 - [部署、备份、可观测与 CI](devops-engineering.md)
+- [生产发布与上线闭环](deployment-rollout.md)
 
 ## 主要修复结果
 
@@ -45,11 +46,10 @@
 - CI YAML：`backend`、`frontend`、`e2e` 三个 job 解析通过
 - 临时 PostgreSQL、E2E 输出、`3000/8000/3010/8010/55432-55439` 测试端口均已清理
 
-## 仍未执行
+## 远端与上线状态更新
 
-- 未在 GitHub Actions 远端实际运行；`git push`/PR 需要用户授权。
-- Windows 环境无法执行真实 `nginx -t`、`systemd-analyze verify`、`bash -n`；模板尚未在 Linux 隔离环境演练。
-- 线上账号拆分、sudoers、SSH、UFW、Nginx、systemd、`.env`、数据库备份/迁移与发布均未执行。
-- 未做真实备份恢复演练、发布失败回滚演练、外部告警平台/SLO 通知接入。
+- GitHub Actions 远端 PR/main CI 已全部通过，`workflow_run` 自动发布 run `49501955260` 成功。
+- 生产备份恢复演练、staging 迁移、生产迁移、账号拆分、SSH/UFW/Nginx/systemd、公网闭环与内存实测均已完成，详见 `deployment-rollout.md`。
+- 仍未执行：故意失败回滚演练、远端对象存储备份 hook、外部 uptime/SLO 告警，以及线上 Linux 多进程队列压测。
 - E2E 只跑 Chromium/Chrome 与 `next dev`；未覆盖 Firefox、WebKit、真实移动设备和完整屏幕阅读器审计。
 - 队列 benchmark 使用合成 smoke 语料和 Windows 线程模型，不代表线上 Linux 多进程吞吐或真实业务分布。

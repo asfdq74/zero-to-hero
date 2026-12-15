@@ -2,8 +2,8 @@
 
 隐私优先的中文文本批量分析与模型评测工作台。
 
-> 当前状态：仓库内分阶段代码改造与本地测试已完成，新版本尚未部署到线上，生产数据库结构尚未迁移。
-> 本 README 描述改造后的目标运行方式；实际验收结果以 CI、测试输出和各阶段文档为准。
+> 当前状态：新版已通过 GitHub Actions 质量门禁并自动发布到 https://asdfq.de5.net；生产数据库迁移、备份恢复演练与线上闭环验证已完成。
+> 本地验收、远端 CI 与上线过程记录见 `docs/repairs/` 和各阶段文档。
 
 ## 项目定位
 
@@ -254,7 +254,7 @@ backend/scripts/         模型训练与评测脚本
 backend/tests/           后端单元/PostgreSQL 集成测试
 docs/phases/             各阶段问题、决策、解决思路与验收记录
 docs/repairs/            测试与工程缺口修复过程记录
-deploy/                  Nginx、systemd、备份恢复与原子发布模板（未上线）
+deploy/                  Nginx、systemd、备份恢复与原子发布模板（已应用）
 .github/workflows/ci.yml 只读校验工作流，不自动部署
 ```
 

@@ -1,6 +1,6 @@
 # 阶段 3：异步批量任务
 
-> 状态：任务队列、worker、API、任务中心与本地 PostgreSQL 集成测试已完成；线上队列表和部署尚未启用。
+> 状态：任务队列、worker、API、任务中心、本地集成测试与生产部署均已完成；线上 API 与 worker 分进程运行。
 
 ## 1. 阶段目标
 
@@ -138,6 +138,6 @@ queued → processing → succeeded
 
 ## 9. 尚未执行
 
-- 在生产数据库创建队列表或启用后台 worker。
-- 修改 systemd 启动两个服务、限制 sudo 或部署新版代码。
+- 线上队列表与 `textlab-worker.service` 已启用，旧 `zero-backend` 已停止并禁用。
+- 尚未在目标 Linux 主机做多进程队列吞吐压测（本地 Windows benchmark 不能代表线上多进程扩展）。
 - 将任务队列称为“高并发/高吞吐”，除非压测报告支持对应结论。
