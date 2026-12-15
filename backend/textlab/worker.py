@@ -10,7 +10,7 @@ from uuid import UUID
 
 from .config import Settings
 from .models import ModelRegistry
-from .redaction import pinyin_for_redacted
+from .redaction import model_input_for_redacted, pinyin_for_redacted
 from .repository import TextLabRepository
 
 logger = logging.getLogger("textlab.worker")
@@ -44,7 +44,7 @@ class Worker:
         item_id = item["id"]
         try:
             model = self.registry.model_for(item.get("model_version"))
-            prediction = model.predict(item["text_redacted"])
+            prediction = model.predict(model_input_for_redacted(item["text_redacted"]))
             pinyin = pinyin_for_redacted(item["text_redacted"])
             stored = self.repository.complete_item(
                 item_id=item_id,

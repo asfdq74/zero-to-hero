@@ -11,6 +11,7 @@ from textlab.models.base import ModelInfo
 from textlab.models.char_nb import CharNgramNaiveBayes
 from textlab.redaction import (
     is_valid_id_card,
+    model_input_for_redacted,
     passes_luhn,
     pinyin_for_redacted,
     redact_text,
@@ -58,6 +59,11 @@ def test_secret_and_placeholder_pinyin():
     pinyin = pinyin_for_redacted("你好[手机号#1]世界")
     assert pinyin.startswith("nǐ hǎo [手机号#1]")
     assert "shì jiè" in pinyin
+
+
+def test_model_input_ignores_redaction_placeholders():
+    assert model_input_for_redacted("联系 [手机号#1]，我很满意。") == "联系 ，我很满意。"
+    assert model_input_for_redacted("[邮箱#1]") == "。"
 
 
 def test_settings_does_not_crash_without_allowed_origins():

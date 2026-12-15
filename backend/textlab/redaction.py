@@ -177,3 +177,10 @@ def pinyin_for_redacted(text: str) -> str:
     if cursor < len(text):
         parts.append(" ".join(lazy_pinyin(text[cursor:], style=Style.TONE)))
     return " ".join(part for part in parts if part)
+
+
+def model_input_for_redacted(text: str) -> str:
+    """Remove redaction placeholders before sentiment inference."""
+    without_placeholders = PLACEHOLDER_RE.sub(" ", text)
+    normalized = re.sub(r"\s+", " ", without_placeholders).strip()
+    return normalized or "。"

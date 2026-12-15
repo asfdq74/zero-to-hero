@@ -310,3 +310,26 @@ def test_migrated_default_model_loads_verified_ccsd_artifact(repo, settings):
     prediction = registry.model_for().predict("服务很好，整体非常满意。")
     assert 0.0 <= prediction.score <= 1.0
     assert prediction.label in {"偏积极", "中性", "偏消极"}
+
+
+def test_worker_does_not_send_placeholders_to_model(repo, settings):
+    captured: list[str] = []
+
+    class RecordingModel(FixedModel):
+        def predict(self, text):
+            captured.append(text)
+            return super().predict(text)
+
+    recording_registry = ModelRegistry(
+        repo,
+        settings,
+        factory=lambda info, _path: RecordingModel(info),
+    )
+    recording_registry.load()
+
+    with _client(repo, settings, recording_registry) as client:
+        job = _create_job(client, ["联系13800138000，我对这次服务非常满意。"]).json()
+        outcome = Worker(repo, recording_registry, settings).run_once(job_id=job["id"])
+        assert outcome.succeeded
+
+    assert captured == ["联系 ，我对这次服务非常满意。"]
