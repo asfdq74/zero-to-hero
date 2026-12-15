@@ -1,0 +1,44 @@
+[Unit]
+Description=TextLab analysis worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=textlab
+Group=textlab
+WorkingDirectory=/opt/textlab/current/backend
+EnvironmentFile=/etc/textlab/backend.env
+Environment=WORKER_INPROCESS=false
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/textlab/current/backend/.venv/bin/python -m textlab.worker
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=45
+TimeoutStopSec=25
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# 640M leaves room for rollback to SnowNLP (about 408 MiB peak) while still
+# bounding runaway memory. Tighten after production observation if desired.
+MemoryHigh=512M
+MemoryMax=640M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

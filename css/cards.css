@@ -5,11 +5,10 @@
   box-shadow: var(--shadow);
 }
 
-/* 卡片的初始状态：藏起来 + 微微下沉，等动画把它们抬起来。
-   cards.js 在浏览器加载完后用 anime.js 给它们做 stagger 入场。 */
+/* 默认保持可见；动画开启时才由组件设置初始透明状态。 */
 .card {
-  opacity: 0;
-  transform: translateY(24px);
+  opacity: 1;
+  transform: none;
 }
 
 .section-kicker {
@@ -96,4 +95,352 @@
   line-height: 1.4;
   letter-spacing: -0.02em;
   font-weight: 500;
+}
+
+/* === 产品首页 === */
+.home-hero {
+  min-height: 52vh;
+  padding-bottom: 34px;
+  align-content: start;
+}
+
+.home-hero-copy {
+  max-width: 800px;
+  padding-top: clamp(18px, 5vh, 54px);
+}
+
+.home-eyebrow {
+  margin-bottom: 12px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+}
+
+.home-hero .hero-subtitle {
+  max-width: 690px;
+  font-size: clamp(19px, 2.4vw, 25px);
+  line-height: 1.42;
+}
+
+.home-hero-actions,
+.home-highlights,
+.home-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-hero-actions {
+  margin-top: 26px;
+}
+
+.home-hero-actions a,
+.home-closing-actions a {
+  text-decoration: none;
+}
+
+.home-primary-button,
+.home-secondary-button {
+  min-height: 44px;
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+.home-primary-button {
+  gap: 8px;
+}
+
+.home-secondary-button {
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.76);
+  color: var(--text-main);
+}
+
+.home-highlights {
+  margin-top: 26px;
+}
+
+.home-highlight {
+  display: grid;
+  gap: 2px;
+  min-width: 146px;
+  padding: 12px 15px;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.home-highlight strong {
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.home-highlight span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.home-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.home-section-heading > p {
+  max-width: 330px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.home-section-heading h2,
+.home-workflow-panel h2,
+.home-privacy-panel h2,
+.home-closing-panel h2 {
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+
+.home-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-capability {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  min-height: 214px;
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-soft);
+  background: var(--surface-soft);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.home-capability:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 113, 227, 0.24);
+  background: rgba(0, 113, 227, 0.045);
+}
+
+.home-capability-index {
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.home-capability h3 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+.home-capability p {
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.58;
+}
+
+.home-capability-action {
+  align-self: end;
+  margin-top: auto;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-workflow-panel,
+.home-privacy-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 500px;
+}
+
+.home-workflow-panel h2,
+.home-privacy-panel h2 {
+  margin-bottom: 20px;
+}
+
+.home-workflow-list,
+.home-privacy-list {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-workflow-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.home-step-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(0, 113, 227, 0.09);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-workflow-step h3 {
+  margin-bottom: 3px;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.home-workflow-step p {
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.home-privacy-copy {
+  margin-bottom: 18px;
+  color: var(--text-soft);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.home-privacy-list {
+  gap: 11px;
+  margin-bottom: 22px;
+}
+
+.home-privacy-list li {
+  display: flex;
+  gap: 10px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.home-privacy-list li::before {
+  content: "✓";
+  flex-shrink: 0;
+  color: #146c43;
+  font-weight: 700;
+}
+
+.home-privacy-links {
+  display: flex;
+  gap: 18px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.home-privacy-links a {
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-closing-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  background: linear-gradient(
+    135deg,
+    rgba(0, 113, 227, 0.085),
+    rgba(255, 255, 255, 0.96) 52%,
+    rgba(255, 0, 247, 0.06)
+  );
+}
+
+.home-closing-panel h2 {
+  margin-bottom: 8px;
+}
+
+.home-closing-panel p:not(.section-kicker) {
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.home-closing-actions {
+  flex-shrink: 0;
+}
+
+@media (max-width: 834px) {
+  .home-capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-workflow-panel,
+  .home-privacy-panel {
+    min-height: auto;
+  }
+
+  .home-closing-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-hero-copy {
+    padding-top: 10px;
+  }
+
+  .home-capability-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-capability {
+    min-height: auto;
+  }
+
+  .home-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .home-hero-actions,
+  .home-closing-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .home-highlight {
+    min-width: calc(50% - 6px);
+    flex: 1 1 calc(50% - 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-capability {
+    transition: none;
+  }
+
+  .home-capability:hover {
+    transform: none;
+  }
 }

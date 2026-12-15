@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-15T07:50:12.798522+00:00",
+  "environment": {
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+    "cpu_count": 8,
+    "python": "3.12.10",
+    "database_name": "textlab_queue_benchmark",
+    "postgresql_version": "16.16"
+  },
+  "model": {
+    "version": "char-nb-ccsd-v2",
+    "backend": "char_nb",
+    "load_time_ms": 187.755,
+    "artifact_bytes": 2513339
+  },
+  "config": {
+    "total_items": 120,
+    "workers": 1,
+    "batch_size": 20,
+    "poll_interval_ms": 5,
+    "corpus_files": [
+      "D:\\zero-to-hero\\zero-to-hero\\backend\\tests\\data\\train_smoke.jsonl",
+      "D:\\zero-to-hero\\zero-to-hero\\backend\\tests\\data\\test_smoke.jsonl"
+    ],
+    "corpus_unique_texts": 24,
+    "corpus_mode": "cycled_fixed_smoke_texts"
+  },
+  "results": {
+    "jobs_created": 6,
+    "items_total": 120,
+    "items_succeeded": 120,
+    "items_failed": 0,
+    "success_rate": 1.0,
+    "claimed_attempts": 120,
+    "retry_claims": 0,
+    "minimum_attempts_per_item": 1,
+    "maximum_attempts_per_item": 1,
+    "wall_time_seconds": 1.172649,
+    "throughput_items_per_second": 102.332,
+    "job_latency_ms": {
+      "mean": 785.649,
+      "p50": 784.628,
+      "p95": 1034.211,
+      "max": 1061.474
+    },
+    "item_queue_wait_ms": {
+      "min": 352.984,
+      "p50": 719.713,
+      "p95": 1020.113,
+      "max": 1058.037,
+      "mean": 720.313
+    },
+    "item_processing_ms": {
+      "min": 2.534,
+      "p50": 3.763,
+      "p95": 5.065,
+      "max": 11.986,
+      "mean": 3.885
+    },
+    "items_by_worker": {
+      "0": 120
+    }
+  },
+  "jobs": [
+    {
+      "id": "49ddfccd-dd3b-4ea2-870f-5d58821a1a29",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    },
+    {
+      "id": "8b9570f0-fed2-4895-a6aa-5779f59bc1da",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    },
+    {
+      "id": "9a64e1c0-f1ac-43ef-bc86-5943c3b1dced",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    },
+    {
+      "id": "abc3af1e-fb8b-45de-8922-96702513a2f7",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    },
+    {
+      "id": "e319229b-3084-4d3b-b7fd-e4d1a3a0c098",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    },
+    {
+      "id": "3c1629a7-6fd9-4a70-8635-7ab8bcbe16e0",
+      "status": "succeeded",
+      "total_items": 20,
+      "succeeded_items": 20,
+      "failed_items": 0,
+      "max_attempts_used": 1
+    }
+  ]
+}

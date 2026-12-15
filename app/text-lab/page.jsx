@@ -1,7 +1,9 @@
-// app/text-lab/page.jsx → 网站路径 "/text-lab"
-// 想加一个 /blog 页面？不用改任何"路由配置"——在 app/ 下新建一个
-// blog/page.jsx 就行。"文件夹结构 = 网站结构"。
 import TextLabView from "../../components/TextLabView.jsx";
+
+export const metadata = {
+  title: "分析工作台 | 文字实验室",
+  description: "规则脱敏、批量提交与中文情感分析",
+};
 
 export default function Page() {
   return <TextLabView />;

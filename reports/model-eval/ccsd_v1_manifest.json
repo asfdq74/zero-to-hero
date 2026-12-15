@@ -1,0 +1,80 @@
+{
+  "dataset_name": "CCSD: Colloquial Chinese Sentiment Dataset",
+  "repository": "https://github.com/Xu-913/CCSD",
+  "commit": "f6318214d20f88f8e60636d822abc8107ab5e3a8",
+  "retrieved_at_utc": "2026-12-15T05:42:52+00:00",
+  "source_csv": {
+    "url": "https://raw.githubusercontent.com/Xu-913/CCSD/f6318214d20f88f8e60636d822abc8107ab5e3a8/ccsd_v1.csv",
+    "file": "ccsd_v1.csv",
+    "bytes": 692546,
+    "sha256": "37acf0a58ba04387fdbfac4d6d69244f3757e0635487481953d2a264287f047c"
+  },
+  "license": {
+    "declared_in_repository": "Apache-2.0",
+    "url": "https://raw.githubusercontent.com/Xu-913/CCSD/f6318214d20f88f8e60636d822abc8107ab5e3a8/LICENSE",
+    "file": "CCSD-LICENSE.txt",
+    "bytes": 11357,
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "usage_note": "Repository LICENSE is Apache-2.0; README also states the dataset is released for research purposes. Use for evaluation only and do not redistribute raw rows in this repository."
+  },
+  "source_label_map": {
+    "0": "偏积极",
+    "1": "中性",
+    "2": "偏消极"
+  },
+  "source_rows": 6000,
+  "source_label_counts": {
+    "偏消极": 2000,
+    "中性": 2000,
+    "偏积极": 2000
+  },
+  "exact_duplicate_texts": 0,
+  "text_length_chars": {
+    "min": 17,
+    "max": 70,
+    "mean": 38.06,
+    "p95": 52
+  },
+  "split_policy": {
+    "type": "stratified_by_label",
+    "seed": 42,
+    "train_ratio": 0.7,
+    "valid_ratio": 0.15,
+    "test_ratio": 0.15,
+    "row_order_policy": "deterministic shuffle after class slicing"
+  },
+  "splits": {
+    "train": {
+      "rows": 4200,
+      "label_counts": {
+        "偏消极": 1400,
+        "中性": 1400,
+        "偏积极": 1400
+      },
+      "sha256": "8600a4628fd310cd7219413246320abcb2946397beed1ef1b74ef9f28c94f2cc"
+    },
+    "valid": {
+      "rows": 900,
+      "label_counts": {
+        "偏消极": 300,
+        "中性": 300,
+        "偏积极": 300
+      },
+      "sha256": "01c180ad91ea920bb2b578e2af575513d7eae621eb925934cd1374e314e3b620"
+    },
+    "test": {
+      "rows": 900,
+      "label_counts": {
+        "偏消极": 300,
+        "中性": 300,
+        "偏积极": 300
+      },
+      "sha256": "7b40d8c9794ba522af728dbcbb5c4d828bf1dd6a99e97b95b201c9517283c0f3"
+    }
+  },
+  "reproduction_script": "backend/scripts/prepare_ccsd_dataset.py",
+  "notes": [
+    "The raw CSV and split files are intentionally not committed; the script downloads, verifies, maps labels, and recreates the deterministic splits.",
+    "CCSD contains deliberately perturbed colloquial reviews and is a targeted robustness benchmark, not a general-domain production accuracy estimate."
+  ]
+}

@@ -1,198 +1,281 @@
-# 文字实验室
+# 文字实验室 TextLab
 
-一个中文文本分析小工具：输入一段话，给出情感倾向评分和全文拼音，
-并把每次分析的结果存下来，各人只看得到自己的那一份。
+隐私优先的中文文本批量分析与模型评测工作台。
 
-零到全栈课程的贯穿项目。
+> 当前状态：仓库内分阶段代码改造与本地测试已完成，新版本尚未部署到线上，生产数据库结构尚未迁移。
+> 本 README 描述改造后的目标运行方式；实际验收结果以 CI、测试输出和各阶段文档为准。
 
-## 技术栈
+## 项目定位
 
-- 前端：Next.js（静态导出）＋ React
-- 后端：FastAPI ＋ uvicorn
-- 分析：snownlp（情感）、pypinyin（注音）
-- 存储：SQLite
-- 线上：Nginx
+TextLab 面向需要批量处理中文短文本、又不希望原始敏感信息被持久化的场景：
 
-## 本地跑起来
+```text
+原始文本（仅浏览器和请求内存）
+  → 规则脱敏
+  → 只保存脱敏文本
+  → 创建异步分析任务
+  → 模型推理与版本追踪
+  → 历史管理、个人看板与用户反馈
+  → 离线模型评测
+```
 
-需要：Node.js 18+、Python 3.10+
+核心原则：
 
-**后端**
+- 原始文本不进入任务表、历史表、错误信息和应用日志。
+- worker 只消费已经脱敏的文本。
+- 导出、看板和反馈都基于脱敏记录。
+- 没有真实评测指标时，页面明确显示“尚未评测”，不展示虚构数字。
+
+## 主要功能
+
+- **分析工作台 `/text-lab`**：单条/批量输入、TXT/CSV 导入、脱敏预览、创建任务、查看结果和反馈。
+- **任务中心 `/jobs`**：进度、取消、重试、部分失败处理、CSV/JSON 导出。
+- **历史记录 `/history`**：游标分页、情感/日期/关键词筛选、单条删除、清空和 TTL。
+- **个人看板 `/dashboard`**：分析总量、情感分布、日期趋势和代表性脱敏文本。
+- **模型评测 `/models`**：活跃模型、模型版本、离线指标和用户反馈统计。
+
+## 架构
+
+```text
+Next.js 静态前端
+  │
+Nginx
+  ├─ 静态页面 / out
+  └─ /api → FastAPI API（小连接池 + 服务端会话校验）
+               ├─ 输入限制与同步脱敏
+               ├─ 创建任务与历史查询
+               └─ 看板、模型与反馈接口
+                         │
+                   PostgreSQL 16
+                   ├─ sessions
+                   ├─ analysis_jobs
+                   ├─ analysis_items
+                   ├─ model_versions
+                   └─ feedback
+                         │
+                 Worker（单模型、单并发）
+                   ├─ FOR UPDATE SKIP LOCKED
+                   ├─ 租约与有限重试
+                   ├─ 取消/恢复
+                   └─ 结果写回
+```
+
+技术栈：Next.js、React、FastAPI、PostgreSQL、psycopg 连接池、Alembic、字符 N-gram 朴素贝叶斯、pypinyin、GitHub Actions。
+
+服务器内存只有 836 MiB，因此当前阶段不引入 Redis、Celery、Kafka、Kubernetes 或本机浏览器自动化服务。
+
+## 本地开发
+
+### 前置条件
+
+- Node.js 24（与 CI 一致）
+- Python 3.12
+- PostgreSQL 16
+
+### 1. 初始化数据库
+
+先准备一个**空的本地测试/开发数据库**，然后配置 `backend/.env`。该文件不进入 Git，具体键名见下方环境变量表。
+
+### 2. 启动后端
+
+PowerShell：
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-dev.txt
+alembic upgrade head
+$env:COOKIE_SECURE = "false"  # 纯 HTTP 本地调试；生产 HTTPS 保持默认 true
+fastapi run --host 127.0.0.1 --port 8000
+```
+
+Linux/macOS：
 
 ```bash
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env          # 按下面「配置说明」填好
-fastapi dev                   # → http://localhost:8000
+python -m pip install -r requirements.txt -r requirements-dev.txt
+alembic upgrade head
+export COOKIE_SECURE=false  # 仅纯 HTTP 本地调试；生产 HTTPS 不设置
+fastapi run --host 127.0.0.1 --port 8000
 ```
 
-**前端**（另开一个终端）
+默认 `WORKER_INPROCESS=true`，后端会在单进程内启动单并发 worker。迁移 `0002_char_nb_ccsd_v2` 后，仓库默认活跃模型为 `char-nb-ccsd-v2`；Linux 单进程基准峰值 RSS 为 50.8 MiB。需要拆分 API 与 worker 时，两者都设置 `$env:WORKER_INPROCESS = "false"`，API 继续运行 `fastapi run --host 127.0.0.1 --port 8000`，另开终端在 `backend` 目录执行 `python -m textlab.worker`；线上是否拆分仍需单独确认部署。
 
-```bash
-npm install
-cp .env.example .env.local    # 按下面「配置说明」填好
-npm run dev                   # → http://localhost:3000
+### 3. 启动前端
+
+在仓库根目录：
+
+```powershell
+npm ci
+$env:NEXT_PUBLIC_API_BASE_URL = "http://localhost:8000"
+npm run dev
 ```
 
-## 部署到服务器
-
-前提：服务器上已装好 Python 3.10+、Node.js 18+ 和 Nginx。
-
-**1. 拉取代码**
+Linux/macOS：
 
 ```bash
-cd ~/zero-to-tech
-git pull
+npm ci
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 npm run dev
 ```
 
-**2. 前端：装依赖、写配置、构建**
+访问 `http://localhost:3000/text-lab`。
 
-```bash
-npm install
-cp .env.example .env.production   # 按下面「配置说明」填好（线上留空）
-npm run build                     # 产物进 out/，由 Nginx 提供服务
-```
+## 环境变量
 
-**3. 后端：建环境、装依赖、写配置**
+只提交示例占位值，不提交真实连接串、密钥或 Cookie。
 
-```bash
+| 键 | 所属 | 默认值/说明 |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | 前端 | 开发用 `http://localhost:8000`；同源部署留空 |
+| `NEXT_PUBLIC_GA_ID` | 前端 | 可选；仅显式设置且用户同意后加载分析脚本 |
+| `DATABASE_URL` | 后端 | 必填；PostgreSQL 连接串 |
+| `ALLOWED_ORIGINS` | 后端 | 逗号分隔的白名单来源；禁止使用 `*` 携带凭据 |
+| `COOKIE_SECURE` | 后端 | 默认 `true`；本地纯 HTTP 调试时可设 `false` |
+| `SESSION_TTL_DAYS` | 后端 | 默认 `30` |
+| `HISTORY_TTL_DAYS` | 后端 | 默认 `30` |
+| `MAX_TEXT_CHARS` | 后端 | 默认 `1000` |
+| `MAX_BATCH_ITEMS` | 后端 | 默认 `50` |
+| `MAX_BATCH_CHARS` | 后端 | 默认 `20000` |
+| `DB_POOL_MIN` / `DB_POOL_MAX` | 后端 | 默认 `1` / `5` |
+| `WORKER_INPROCESS` | 后端 | 默认 `true`；单进程低内存运行模式 |
+| `WORKER_POLL_SECONDS` | 后端 | 默认 `0.5` |
+| `WORKER_LEASE_SECONDS` | 后端 | 默认 `120` |
+| `WORKER_MAINTENANCE_SECONDS` | 后端 | 默认 `60` |
+| `WORKER_MAX_ATTEMPTS` | 后端 | 默认 `3` |
+| `MODEL_VERSION` | 后端 | 可选；指定模型注册版本，默认读取数据库活跃版本 |
+| `MODEL_ARTIFACT_DIR` | 后端 | 可选；轻量模型产物目录 |
+| `METRICS_TOKEN` | 后端 | 可选；配置后访问 `/metrics` 需 Bearer Token；未配置时仅允许本机直连 |
+
+## API 概览
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/profile` | 站点 profile |
+| `GET` | `/api/health/live` | 进程存活 |
+| `GET` | `/api/health/ready` | 数据库与模型就绪 |
+| `GET` | `/metrics` | Prometheus 文本指标，不进入 OpenAPI，仅本机管理访问或 Bearer Token |
+| `POST` | `/api/redactions/preview` | 脱敏预览，不写库 |
+| `POST` | `/api/jobs` | 同步脱敏并创建批量分析任务 |
+| `GET` | `/api/jobs` | 当前会话任务列表 |
+| `GET` | `/api/jobs/{id}` | 当前会话任务详情与条目 |
+| `POST` | `/api/jobs/{id}/cancel` | 取消任务 |
+| `POST` | `/api/jobs/{id}/retry` | 重试失败条目 |
+| `GET` | `/api/jobs/{id}/export` | 导出脱敏结果 CSV/JSON |
+| `GET` | `/api/history` | 游标分页、label/日期/关键词筛选 |
+| `DELETE` | `/api/history/{item_id}` | 删除当前会话单条历史 |
+| `DELETE` | `/api/history` | 清空当前会话历史 |
+| `GET` | `/api/dashboard` | 当前会话统计看板 |
+| `POST` | `/api/analyses/{id}/feedback` | 提交判断正确/错误和修正标签 |
+| `GET` | `/api/models` | 模型版本、指标和用户反馈统计 |
+
+所有资源接口都校验当前匿名会话归属；跨会话查询、取消、重试、导出或删除返回 404，不暴露资源是否存在。
+
+## 测试与质量检查
+
+后端测试需要**独立的测试 PostgreSQL 数据库**，不能指向生产库：
+
+```powershell
 cd backend
-python3 -m venv --prompt=zero-to-tech .venv   # 首次部署才需要
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env              # 按下面「配置说明」填好
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/textlab_test"
+$env:TEST_DATABASE_URL = $env:DATABASE_URL
+alembic upgrade head
+pytest --cov=textlab --cov-report=term-missing
 ```
 
-**4. 后端：委托给 systemd**（首次部署才需要）
+前端与依赖审计：
 
-新建 `/etc/systemd/system/zero-backend.service`：
-
-```ini
-[Unit]
-Description=zero-to-tech backend
-
-[Service]
-User=ubuntu
-WorkingDirectory=/home/ubuntu/zero-to-tech/backend
-ExecStart=/home/ubuntu/zero-to-tech/backend/.venv/bin/fastapi run --host 127.0.0.1
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
+```powershell
+npm test
+$env:NEXT_PUBLIC_API_BASE_URL = ""
+npm run build
+npm run test:e2e
+npm audit --omit=dev --audit-level=high
+npm audit --audit-level=high
 ```
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start zero-backend     # 启动
-sudo systemctl enable zero-backend    # 开机自启
-sudo systemctl status zero-backend    # 看到 active (running) 就对了
+`npm run test:e2e` 会启动隔离 PostgreSQL、FastAPI `8010` 和 Next.js `3010`，使用 Playwright 执行 9 个真实浏览器场景，并在结束后停止服务、清理临时数据库。失败时在 `output/playwright/` 保留截图与 trace。
+
+队列基准由 `backend/scripts/benchmark_queue.py` 运行，只接受名称包含 `test` 或 `benchmark` 的隔离数据库；本地基准结果见 [reports/queue-eval/report.md](reports/queue-eval/report.md)。
+
+`.github/workflows/ci.yml` 在 Pull Request 和手动触发时执行后端测试与队列 benchmark、前端单测/构建/审计、Playwright Chromium E2E，不触发部署。现有 `.github/workflows/deploy.yml` 在服务器权限、生产迁移和备份方案获批前保持原样。
+
+## 模型评测
+
+评测/训练脚本位于 `backend/scripts/`：
+
+- `prepare_ccsd_dataset.py`：下载并校验固定 commit 的 CCSD v1 与许可证，生成 seed 42 的分层 train/valid/test；
+- `train_char_nb.py`：用 JSONL 训练字符 n-gram 模型，支持 n-gram 范围、`alpha` 和校准样本权重；
+- `evaluate_models.py`：逐进程评估 SnowNLP 或 `char_nb`，输出宏平均 F1、每类指标、混淆矩阵、load time、P50/P95/max、稳定与峰值 RSS、平台及数据/产物 SHA-256。
+
+首次使用先查看脚本帮助：
+
+```powershell
+cd backend
+python scripts\train_char_nb.py --help
+python scripts\evaluate_models.py --help
 ```
 
-**5. Nginx：静态文件 ＋ `/api/` 反向代理**（首次部署才需要）
+正式评测记录见 [reports/model-eval/report.md](reports/model-eval/report.md)。在固定 CCSD v1 测试集和线上 2 vCPU / 836 MiB Linux 主机上：
 
-编辑 `/etc/nginx/sites-enabled/default`：
+| 指标 | SnowNLP 0.12.3 | `char-nb-ccsd-v2` |
+| --- | ---: | ---: |
+| Macro F1 | 0.3848 | 0.8647 |
+| P95 延迟 | 6.354 ms | 0.185 ms |
+| 稳定 RSS / 峰值 RSS | 406.6 / 407.6 MiB | 44.2 / 50.8 MiB |
+| Artifact | 依赖安装包 | 2.40 MiB |
 
-```nginx
-server {
-    listen 80 default_server;
-    server_name _;
+`char-nb-ccsd-v2` 经迁移 `0002_char_nb_ccsd_v2` 设为仓库默认活跃模型；SnowNLP 仅作为离线基线。CCSD 是口语扰动三分类语料，结果不代表所有领域；v1 曾通过 CCSD 测试但在通用短句抽查中误判，已否决并记录在报告中。仓库不提交原始数据行。
 
-    root /home/ubuntu/zero-to-tech/out;
-    index index.html;
+`backend/tests/data/train_smoke.jsonl` 与 `backend/tests/data/test_smoke.jsonl` 为 18/6 条合成 smoke 数据：本轮仅用于 v2 通用域校准与上线前 sanity gate，**不能作为总体准确率或简历指标**。
 
-    location / {
-        try_files $uri $uri.html $uri/ =404;
-    }
+## 隐私与安全边界
 
-    location /api/ {
-        proxy_pass http://127.0.0.1:8000;     # 末尾不要加斜杠
+- **脱敏类别**：手机号、邮箱、身份证（出生日期/校验位）、银行卡（Luhn）、已知格式或带标签的密钥/令牌。
+- **能力限制**：规则脱敏只覆盖明确配置的类别，不保证识别所有敏感信息，也不处理自由文本中的姓名或住址。
+- **错误响应**：输入验证失败不回显用户原文。
+- **日志**：不记录请求体、用户文本或会话 token；只记录请求 ID、路径、状态、耗时和错误码。
+- **Nginx 日志**：未来线上配置不得记录含历史搜索关键词的 query string 或请求体，只记录 `$uri`、方法、状态、耗时与请求 ID；当前线上 Nginx 尚未修改，此项待确认后实施。
+- **会话**：原始 token 只在 Cookie；数据库保存哈希；生产 HTTPS 使用 `Secure` 与 `__Host-`，不返回 `session_id`。
+- **第三方分析**：默认不加载 GA，不使用用户文本作为分析事件参数。
 
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
+## 目录结构
+
+```text
+app/                     Next.js 静态页面路由
+components/              页面与交互组件
+lib/                     前端 API 客户端与纯函数
+css/                     统一样式
+backend/textlab/         后端应用包（API、DB、脱敏、会话、模型、worker）
+backend/migrations/      Alembic 迁移
+backend/scripts/         模型训练与评测脚本
+backend/tests/           后端单元/PostgreSQL 集成测试
+docs/phases/             各阶段问题、决策、解决思路与验收记录
+docs/repairs/            测试与工程缺口修复过程记录
+deploy/                  Nginx、systemd、备份恢复与原子发布模板（未上线）
+.github/workflows/ci.yml 只读校验工作流，不自动部署
 ```
 
-```bash
-sudo nginx -t && sudo systemctl reload nginx
-```
+## 分阶段改造记录
 
-**6. 域名与 HTTPS**（首次部署才需要）
+- [阶段 0：安全与数据基线](docs/phases/phase-0-security-and-baseline.md)
+- [阶段 1：隐私脱敏与历史管理](docs/phases/phase-1-privacy-and-history.md)
+- [阶段 2：轻量模型与评测体系](docs/phases/phase-2-model-evaluation.md)
+- [阶段 3：异步批量任务](docs/phases/phase-3-async-batch-jobs.md)
+- [阶段 4：看板、模型页面与作品集交付](docs/phases/phase-4-dashboard-evaluation-and-release.md)
 
-1. 在域名控制台加两条 A 记录：主机记录分别填 `@` 和 `www`，记录值都填服务器 IP（服务器在中国大陆的，要先完成 ICP 备案）
-2. 给网站单独建一份以域名命名的配置，`default` 只留作兜底：
+完整规划见 [PROJECT_IMPROVEMENT_PLAN.md](PROJECT_IMPROVEMENT_PLAN.md)。
 
-   ```bash
-   sudo cp /etc/nginx/sites-available/default /etc/nginx/sites-available/example.com
-   sudo vim /etc/nginx/sites-available/example.com
-   sudo vim /etc/nginx/sites-available/default
-   sudo ln -s /etc/nginx/sites-available/example.com /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
+测试与工程缺口修复记录见 [docs/repairs/README.md](docs/repairs/README.md)，部署模板与上线前检查见 [deploy/README.md](deploy/README.md)。
 
-   - `example.com`：两行 `listen` 去掉 `default_server`，`server_name _;` 改成 `server_name example.com www.example.com;`，再加一行 `access_log /var/log/nginx/example.com.access.log;`
-   - `default`：整个换成兜底块——`listen 80 default_server;`、`listen [::]:80 default_server;`、`server_name _;`、`return 404;`
+## 尚未执行的线上变更
 
-3. 安装 certbot，签发证书（两个域名都要选上，直接回车即全选）：
+以下操作均需要单独确认，本仓库当前改造没有执行它们：
 
-   ```bash
-   sudo snap install --classic certbot
-   sudo ln -s /snap/bin/certbot /usr/bin/certbot
-   sudo certbot --nginx
-   sudo certbot renew --dry-run      # 彩排一次续期，跑通就不用管了
-   ```
-
-**7. 安全组 / 防火墙**
-
-只放行 **22（SSH）**、**80（HTTP）** 和 **443（HTTPS）**。**8000 不要放行**——后端只监听 `127.0.0.1`，由 Nginx 转发进去。
-
-
-**8. 验证**
-
-浏览器访问 `https://example.com`，地址栏不再标"不安全"；再敲 `http://` 开头的，应该自动跳到 `https://`。做一次分析、看一眼历史记录。
-
-
-浏览器访问 `http://服务器IP`，做一次分析、看一眼历史记录。换个无痕窗口再试，两边的历史应该互相看不到。
-
-## 日常发布
-
-```bash
-cd ~/zero-to-tech
-git pull
-
-npm run build                          # 前端改了才需要
-sudo systemctl restart zero-backend    # 后端改了才需要
-```
-
-## 常用运维命令
-
-```bash
-sudo systemctl status zero-backend     # 看状态
-sudo systemctl restart zero-backend    # 重启
-sudo systemctl stop zero-backend       # 停掉
-journalctl -u zero-backend -f          # 实时看日志（Ctrl+C 退出）
-journalctl -u zero-backend -n 50       # 看最后 50 行
-
-sudo nginx -t                          # 改完 Nginx 配置先验语法
-sudo systemctl reload nginx            # 再让它重读
-```
-
-## 配置说明
-
-配置文件不进 Git，请照着 `.env.example` 自己建一份。
-
-**前端**：开发用 `.env.local`，生产构建用 `.env.production`
-
-| 键 | 说明 | 本地 | 线上 |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | 后端接口地址 | `http://localhost:8000` | `http://服务器IP:8000` |
-
-**后端**：`backend/.env`
-
-| 键 | 说明 | 本地 | 线上 |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | 后端接口地址 | `http://localhost:8000` | **留空**——前后端同源，代码里走相对路径 |
+- 修改 `azureuser`、sudoers、SSH、UFW、Nginx 或 systemd。
+- 修改服务器 `.env`、密钥或 GitHub Secrets。
+- 对线上 PostgreSQL 执行 Alembic 迁移。
+- 更新并启用部署 workflow、`git push`、重启线上服务或做原子发布。
+- 删除旧文件或遗留构建目录。

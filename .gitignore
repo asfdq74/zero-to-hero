@@ -19,6 +19,11 @@ __pycache__/
 *.log
 .env*
 !.env.example
+.coverage
+.pytest_cache/
+htmlcov/
+backend/artifacts/*
+!backend/artifacts/char-nb-ccsd-v2.json
 #local data
 backend/*.db
 /tmp_course_compare

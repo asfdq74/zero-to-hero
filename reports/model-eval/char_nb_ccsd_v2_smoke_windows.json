@@ -1,0 +1,76 @@
+{
+  "model_version": "char-nb-ccsd-v2",
+  "display_name": "轻量字符 N-gram 朴素贝叶斯",
+  "backend": "char_nb",
+  "platform": {
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64",
+    "python": "3.12.10"
+  },
+  "samples": 6,
+  "label_counts": {
+    "偏消极": 2,
+    "中性": 2,
+    "偏积极": 2
+  },
+  "macro_f1": 0.8222,
+  "per_class": {
+    "偏消极": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "中性": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667,
+      "support": 2
+    },
+    "偏积极": {
+      "precision": 0.6667,
+      "recall": 1.0,
+      "f1": 0.8,
+      "support": 2
+    }
+  },
+  "confusion": {
+    "偏消极": {
+      "偏消极": 2,
+      "中性": 0,
+      "偏积极": 0
+    },
+    "中性": {
+      "偏消极": 0,
+      "中性": 1,
+      "偏积极": 1
+    },
+    "偏积极": {
+      "偏消极": 0,
+      "中性": 0,
+      "偏积极": 2
+    }
+  },
+  "latency_ms": {
+    "mean": 0.063,
+    "p50": 0.052,
+    "p95": 0.085,
+    "max": 0.085
+  },
+  "load_time_ms": 84.469,
+  "warmup_predictions": 1,
+  "rss_after_load_mb": null,
+  "rss_after_eval_mb": null,
+  "peak_rss_mb": null,
+  "dataset": {
+    "file": "test_smoke.jsonl",
+    "rows": 6,
+    "sha256": "acdf6ed6e302e754b08cba957412c6bbb0f2414f45436c535304bb2d6fb55a67"
+  },
+  "artifact": {
+    "file": "char_nb_ccsd_v2.json",
+    "bytes": 2513339,
+    "sha256": "3446639528e32eff1e840d06628b0cc2d65bf4d65cced7df201625529933fb7e"
+  }
+}
