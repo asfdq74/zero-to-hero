@@ -99,18 +99,31 @@ pg_restore \
     --exit-on-error \
     "$dump_file"
 
-psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
-    SELECT 'sessions', count(*) FROM sessions
-    UNION ALL
-    SELECT 'analysis_jobs', count(*) FROM analysis_jobs
-    UNION ALL
-    SELECT 'analysis_items', count(*) FROM analysis_items
-    UNION ALL
-    SELECT 'model_versions', count(*) FROM model_versions;
-"
-psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
-    SELECT 'active_model', version, backend
-    FROM model_versions
-    WHERE active = true;
-"
+table_exists() {
+    [[ "$(psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -Atqc "SELECT to_regclass('public.$1') IS NOT NULL")" == "t" ]]
+}
+
+if table_exists sessions && table_exists analysis_jobs && table_exists analysis_items && table_exists model_versions; then
+    psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
+        SELECT 'sessions', count(*) FROM sessions
+        UNION ALL
+        SELECT 'analysis_jobs', count(*) FROM analysis_jobs
+        UNION ALL
+        SELECT 'analysis_items', count(*) FROM analysis_items
+        UNION ALL
+        SELECT 'model_versions', count(*) FROM model_versions;
+    "
+    psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
+        SELECT 'active_model', version, backend
+        FROM model_versions
+        WHERE active = true;
+    "
+elif table_exists history; then
+    psql "$TEXT_LAB_RESTORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
+        SELECT 'legacy_history', count(*) FROM history;
+    "
+else
+    echo "restore completed, but no known TextLab tables were found" >&2
+    exit 1
+fi
 echo "restore_ok database=$target_db dump=$dump_file"

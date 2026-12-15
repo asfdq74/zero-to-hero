@@ -1,8 +1,11 @@
 name: 发布文字实验室
 
 on:
-  push:
+  workflow_run:
+    workflows: ["质量检查"]
+    types: [completed]
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,34 +14,54 @@ concurrency:
   group: textlab-production
   cancel-in-progress: false
 
-
 jobs:
   publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
+    env:
+      PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL || 'https://asdfq.de5.net' }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      RELEASE_ID: ${{ github.event.workflow_run.head_sha || github.sha }}-${{ github.run_id }}
     steps:
-      - name: 取出这次提交的代码
+      - name: 切换到验证过的提交
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: 准备 Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: 安装前端依赖
-        run: npm ci
-
-      - name: 构建并检查页面
+      - name: 安装并构建前端
         env:
           NEXT_PUBLIC_API_BASE_URL: ""
         run: |
+          npm ci
           npm run build
           test -s out/index.html
           test -s out/text-lab.html
-          ls -lh out/index.html out/text-lab.html
-        
-      - name: 准备 SSH 连接
+          test -s out/jobs.html
+          test -s out/history.html
+          test -s out/dashboard.html
+          test -s out/models.html
+
+      - name: 准备前后端不可变产物
+        run: |
+          BACKEND_TAR="$RUNNER_TEMP/textlab-backend.tar.gz"
+          FRONTEND_TAR="$RUNNER_TEMP/textlab-frontend.tar.gz"
+          git archive --format=tar.gz --output="$BACKEND_TAR" HEAD backend
+          tar -C out -czf "$FRONTEND_TAR" .
+          echo "BACKEND_TAR=$BACKEND_TAR" >> "$GITHUB_ENV"
+          echo "FRONTEND_TAR=$FRONTEND_TAR" >> "$GITHUB_ENV"
+
+      - name: 准备受限部署账号的 SSH 连接
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
@@ -50,50 +73,41 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
-        
-      - name: 在 Ubuntu 上更新后端
+      - name: 上传并准备 release 虚拟环境
         env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
         run: |
-          ssh "$server" bash -se -- "$GITHUB_SHA" <<'UBUNTU'
-            cd ~/zero-to-hero
-            commit=$1
-            git fetch origin main
-            if [ "$(git rev-parse FETCH_HEAD)" != "$commit" ]; then
-              echo "main 已有新的提交，请查看最新一次推送的发布结果"
-              exit 1
-            fi
-            test "$(git branch --show-current)" = main
-            git diff --quiet HEAD --
-            git merge --ff-only "$commit"
-            test "$(git rev-parse HEAD)" = "$commit"
+          set -euo pipefail
+          server="$DEPLOY_USER@$DEPLOY_HOST"
+          release="/opt/textlab/releases/$RELEASE_ID"
+          ssh "$server" "mkdir -p '$release/backend' '$release/out'"
+          scp "$BACKEND_TAR" "$server:$release/backend.tar.gz"
+          scp "$FRONTEND_TAR" "$server:$release/frontend.tar.gz"
+          ssh "$server" "
+            set -euo pipefail
+            tar -xzf '$release/backend.tar.gz' -C '$release'
+            rm -- '$release/backend.tar.gz'
+            tar -xzf '$release/frontend.tar.gz' -C '$release/out'
+            rm -- '$release/frontend.tar.gz'
+            cd '$release/backend'
+            python3 -m venv .venv
+            .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+          "
 
-            backend/.venv/bin/pip install -r backend/requirements.txt
-            sudo -n /usr/bin/systemctl restart zero-backend
-
-            ready=0
-            for i in $(seq 1 30); do
-              if curl -fsS --max-time 2 \
-                http://127.0.0.1:8000/api/profile -o /dev/null; then
-                ready=1
-                break
-              fi
-              sleep 1
-            done
-
-            if [ "$ready" -ne 1 ]; then
-              echo "backend did not become ready in 30 seconds"
-              sudo -n /usr/bin/systemctl status zero-backend --no-pager -l || true
-              sudo -n /usr/bin/journalctl -u zero-backend -n 100 --no-pager || true
-              exit 1
-            fi
-          UBUNTU
-
-      - name: 上传前端构建产物
+      - name: 备份、迁移、切换并等待 readiness
         env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
-        run: rsync -avz --delete out/ "$server:zero-to-hero/out/"
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          ssh "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n /usr/local/lib/textlab/activate-release.sh --release '$RELEASE_ID' --apply-migrations --create-backup"
 
-      
-
-
+      - name: 验证公网服务
+        run: |
+          curl -fsS --retry 12 --retry-delay 2 --retry-all-errors \
+            "$PUBLIC_BASE_URL/api/health/ready"
+          curl -fsS --retry 6 --retry-delay 2 \
+            "$PUBLIC_BASE_URL/api/models" >/dev/null
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/")" = "200"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/text-lab")" = "200"

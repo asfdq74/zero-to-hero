@@ -5,6 +5,7 @@ umask 077
 usage() {
     cat >&2 <<'EOF'
 Usage:
+  sudo activate-release.sh --release <id> --apply-migrations --create-backup
   sudo activate-release.sh --release <id> --apply-migrations --backup-file <dump>
   sudo activate-release.sh --release <id> --skip-migrations --confirm-skip-migrations
 
@@ -14,8 +15,9 @@ The release directory must already exist at /opt/textlab/releases/<id> with:
   out/index.html
 
 --apply-migrations uses root-only /etc/textlab/migrate.env and requires a recent
-pg_restore-readable backup file. --skip-migrations is for emergency rollback
-only and requires both explicit confirmation flags.
+pg_restore-readable backup file. --create-backup first runs
+textlab-backup.service and uses the newest verified dump. --skip-migrations is
+for emergency rollback only and requires both explicit confirmation flags.
 EOF
 }
 
@@ -27,6 +29,7 @@ fi
 release_id=""
 migration_action=""
 backup_file=""
+create_backup=0
 confirm_skip=0
 
 while (($# > 0)); do
@@ -48,6 +51,9 @@ while (($# > 0)); do
             shift
             backup_file="${1:-}"
             ;;
+        --create-backup)
+            create_backup=1
+            ;;
         -h|--help)
             usage
             exit 0
@@ -68,6 +74,20 @@ if [[ -z "$release_id" || ! "$release_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; th
 fi
 
 if [[ "$migration_action" == "apply" ]]; then
+    if (( create_backup == 1 )) && [[ -n "$backup_file" ]]; then
+        echo "use either --create-backup or --backup-file, not both" >&2
+        exit 2
+    fi
+    if (( create_backup == 1 )); then
+        systemctl start textlab-backup.service
+        backup_file="$(
+            find /var/backups/textlab -maxdepth 1 -type f -name 'textlab-*.dump' \
+                -printf '%T@ %p\n' \
+                | sort -nr \
+                | head -n 1 \
+                | cut -d' ' -f2-
+        )"
+    fi
     if [[ -z "$backup_file" || ! -f "$backup_file" ]]; then
         echo "--apply-migrations requires an existing --backup-file" >&2
         exit 2
