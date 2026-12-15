@@ -6,21 +6,95 @@
 // 它们可以改成从网络接口实时取——而组件那边照样一个字都不用动。
 
 export const home = {
-  heroTitle: "关于我",
-  heroSubtitle: "灵感，创意，作品，心得",
-  featuredWork: {
-    kicker: "作品",
-    title: "文字实验室",
-    copy: "拼音和情感，挖掘中文里的细节",
-    linkLabel: "打开作品",
+  heroEyebrow: "PRIVACY-FIRST TEXT WORKBENCH",
+  heroTitle: "文字实验室",
+  heroSubtitle:
+    "先脱敏，再分析。工作台面向中文文本，支持批量情绪分析和可追溯的模型评测。",
+  primaryAction: { label: "开始批量分析", href: "/text-lab" },
+  secondaryAction: { label: "查看模型评测", href: "/models" },
+  highlights: [
+    { value: "脱敏", label: "先处理，再进入队列" },
+    { value: "50 条", label: "单个任务批量上限" },
+    { value: "30 天", label: "历史默认保留周期" },
+  ],
+  capabilities: [
+    {
+      index: "01",
+      title: "规则脱敏",
+      description:
+        "手机号与邮箱先遮罩，身份证、银行卡和疑似令牌也会替换，原文只停留在请求内存。",
+      href: "/text-lab",
+      action: "进入分析工作台",
+    },
+    {
+      index: "02",
+      title: "批量任务",
+      description:
+        "每行一条或导入 TXT / CSV，入队后由后台 worker 单并发处理并保留进度。",
+      href: "/jobs",
+      action: "打开任务中心",
+    },
+    {
+      index: "03",
+      title: "历史与看板",
+      description:
+        "支持游标分页和条件筛选，情绪分布也汇总在同一份脱敏记录上，可随时删除或清空。",
+      href: "/history",
+      action: "查看历史记录",
+    },
+    {
+      index: "04",
+      title: "模型评测",
+      description:
+        "每条结果保存模型版本；离线指标与用户反馈分开呈现，不混算成准确率。",
+      href: "/models",
+      action: "查看模型评测",
+    },
+  ],
+  workflow: [
+    {
+      step: "01",
+      title: "输入原文",
+      detail: "单条粘贴或导入 TXT / CSV，前端先校验批量大小与单条字数。",
+    },
+    {
+      step: "02",
+      title: "同步脱敏",
+      detail: "请求入口先替换指定敏感字段，任务表只写入脱敏文本。",
+    },
+    {
+      step: "03",
+      title: "异步分析",
+      detail: "worker 领取任务后输出带声调拼音，同时生成情感分数和标签。",
+    },
+    {
+      step: "04",
+      title: "沉淀与评测",
+      detail: "结果进入历史与看板，模型版本随每条分析记录一起保存。",
+    },
+  ],
+  privacyBoundary: {
+    kicker: "隐私与能力边界",
+    title: "原文不入库，分析有边界。",
+    copy:
+      "当前版本只承诺对规则集明确覆盖的字段做脱敏，不宣称能识别所有敏感信息。",
+    items: [
+      "原始文本不写入数据库、应用日志或导出文件",
+      "历史和导出只包含脱敏文本与命中统计",
+      "未命中规则的内容应由使用者判断是否提交",
+      "用户反馈仅作为候选信号，不自动加入训练或测试集",
+    ],
   },
-  identity: {
-    motto: "已识乾坤大，尤怜草木青",
-    learning: "零到全栈",
+  closing: {
+    kicker: "下一步",
+    title: "从一段脱敏文本开始，走完整个分析闭环。",
+    copy: "提交后可在看板查看分布，在任务中心导出 CSV / JSON。",
+    href: "/dashboard",
+    action: "打开个人看板",
   },
 };
 
 export const textLab = {
   heroTitle: "文字实验室",
-  heroSubtitle: "拼音和情绪，挖掘中文里的细节",
+  heroSubtitle: "先脱敏，再分析。批量中文情绪与拼音工作台",
 };

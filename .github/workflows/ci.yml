@@ -1,0 +1,183 @@
+name: 质量检查
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: textlab-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and migrations
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: textlab_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d textlab_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/textlab_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/textlab_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Apply database migrations
+        run: alembic upgrade head
+
+      - name: Run backend tests
+        run: pytest --cov=textlab --cov-report=term-missing
+
+      - name: Create isolated queue benchmark database
+        run: |
+          python - <<'PY'
+          import psycopg
+
+          admin_dsn = "postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+          with psycopg.connect(admin_dsn, autocommit=True) as connection:
+              exists = connection.execute(
+                  "SELECT 1 FROM pg_database WHERE datname = 'textlab_benchmark'"
+              ).fetchone()
+              if exists is None:
+                  connection.execute("CREATE DATABASE textlab_benchmark")
+          PY
+          DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/textlab_benchmark \
+            alembic upgrade head
+          python scripts/benchmark_queue.py \
+            --database-url postgresql://postgres:postgres@127.0.0.1:5432/textlab_benchmark \
+            --items 120 \
+            --workers 2 \
+            --batch-size 20 \
+            --output /tmp/textlab_queue_benchmark.json
+          test -s /tmp/textlab_queue_benchmark.json
+
+      - name: Upload queue benchmark result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: queue-benchmark
+          path: /tmp/textlab_queue_benchmark.json
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Build static frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ""
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: Browser E2E
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: textlab_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d textlab_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/textlab_e2e
+      E2E_PYTHON: python
+      E2E_BACKEND_PORT: "8010"
+      E2E_FRONTEND_PORT: "3010"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser E2E
+        run: npm run test:e2e
+
+      - name: Upload E2E failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: output/playwright
+          if-no-files-found: ignore

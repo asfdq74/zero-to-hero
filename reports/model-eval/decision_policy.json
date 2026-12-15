@@ -1,0 +1,29 @@
+{
+  "policy_version": 2,
+  "registered_before_v2_test_evaluation": true,
+  "dataset": "CCSD v1",
+  "test_split_used_for_v2_hyperparameter_or_weight_selection": false,
+  "model_selection_split": "validation",
+  "superseded_candidates": [
+    {
+      "version": "char-nb-ccsd-v1",
+      "reason": "Passed CCSD test thresholds but mislabeled common positive short sentences after deployment sanity check; not activated."
+    }
+  ],
+  "candidate_version": "char-nb-ccsd-v2",
+  "selected_hyperparameters": {
+    "ngram_range": [1, 3],
+    "alpha": 0.2,
+    "training_data": "CCSD train (4200 rows) + backend/tests/data/train_smoke.jsonl repeated 20x (360 weighted rows)",
+    "validation_macro_f1_ccsd": 0.8468,
+    "sanity_macro_f1_smoke": 0.8222,
+    "sanity_sample_count": 6
+  },
+  "acceptance_criteria": {
+    "macro_f1": "candidate_macro_f1 >= snownlp_macro_f1 - 0.02",
+    "peak_rss_mb": "candidate_peak_rss_mb <= 150.0",
+    "p95_latency_ms": "candidate_p95_ms <= snownlp_p95_ms on the same Linux host",
+    "sanity_gate": "candidate_macro_f1_on_existing_smoke_test >= 0.80"
+  },
+  "activation_rule": "Activate v2 only if the CCSD test criteria and the pre-test sanity gate all pass. Document that the CCSD test split was previously observed for superseded v1, so v2 CCSD test metrics are a post-hoc re-evaluation rather than a pristine single-use benchmark."
+}

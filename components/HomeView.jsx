@@ -1,62 +1,151 @@
 "use client";
 
-// 个人主页。这一节把它从"纯展示"改成了"会去后端取数据"。
-// 打开页面时先用 site.js 的 home 打底，再用 useEffect 去 GET /api/profile，
-// 拿到后端数据后 setData 更新界面。因为要在浏览器里发请求，所以顶上写了 "use client"。
-// 请求失败时（比如后端没跑、跨源被拦）就保持打底数据、把错误打到控制台，页面不至于崩。
-// 注意：后端地址暂时写死在下面，跟着课件，这一节最后会把它收进 .env.local。
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Nav from "./Nav.jsx";
-import PageHeading from "./PageHeading.jsx";
 import AnimatedCardGrid from "./AnimatedCardGrid.jsx";
+import { apiJson } from "../lib/api.js";
 import { home } from "../data/site.js";
-const API = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export default function HomeView() {
   const [data, setData] = useState(home);
 
   useEffect(() => {
+    let active = true;
     async function loadProfile() {
       try {
-        const res = await fetch(`${API}/api/profile`);
-        if (!res.ok) {
-          throw new Error(`主页数据加载失败：${res.status}`);
+        const profile = await apiJson("/api/profile");
+        if (active && profile?.heroTitle === home.heroTitle) {
+          setData({
+            ...home,
+            ...profile,
+            primaryAction: profile.primaryAction ?? home.primaryAction,
+            secondaryAction: profile.secondaryAction ?? home.secondaryAction,
+            highlights: profile.highlights ?? home.highlights,
+            capabilities: profile.capabilities ?? home.capabilities,
+            workflow: profile.workflow ?? home.workflow,
+            privacyBoundary: profile.privacyBoundary ?? home.privacyBoundary,
+            closing: profile.closing ?? home.closing,
+          });
         }
-        setData(await res.json());
       } catch (error) {
-        console.error(error);
+        // Keep the local fallback content when the API is unavailable.
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("Profile API unavailable, using local homepage data.");
+        }
       }
     }
-
     loadProfile();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const capabilities = data.capabilities ?? home.capabilities;
+  const workflow = data.workflow ?? home.workflow;
+  const privacy = data.privacyBoundary ?? home.privacyBoundary;
+  const closing = data.closing ?? home.closing;
 
   return (
     <AnimatedCardGrid className="dashboard-grid">
-      <article className="hero-stage panel-full">
+      <article className="hero-stage home-hero panel-full">
         <Nav />
-        <PageHeading title={data.heroTitle} subtitle={data.heroSubtitle} />
-      </article>
-
-      <article className="panel panel-full featured-work-panel card">
-        <p className="section-kicker">{data.featuredWork.kicker}</p>
-        <p className="featured-title">{data.featuredWork.title}</p>
-        <p className="featured-copy">{data.featuredWork.copy}</p>
-        <Link className="featured-link" href="/text-lab">
-          <span className="featured-link-label">{data.featuredWork.linkLabel}</span>
-          <span className="arrow">›</span>
-        </Link>
-      </article>
-
-      <article className="panel panel-full identity-panel card">
-        <div className="identity-item">
-          <p className="section-kicker">座右铭</p>
-          <p className="identity-value identity-quote">{data.identity.motto}</p>
+        <div className="home-hero-copy">
+          <p className="home-eyebrow">{data.heroEyebrow}</p>
+          <h1 className="hero-display">{data.heroTitle}</h1>
+          <p className="hero-subtitle">{data.heroSubtitle}</p>
+          <div className="home-hero-actions">
+            <Link
+              className="primary-button home-primary-button"
+              href={data.primaryAction.href}
+            >
+              {data.primaryAction.label}
+              <span aria-hidden="true">→</span>
+            </Link>
+            <Link
+              className="secondary-button home-secondary-button"
+              href={data.secondaryAction.href}
+            >
+              {data.secondaryAction.label}
+            </Link>
+          </div>
+          <div className="home-highlights" aria-label="工作台约束">
+            {(data.highlights ?? home.highlights).map((item) => (
+              <div className="home-highlight" key={item.label}>
+                <strong>{item.value}</strong>
+                <span>{item.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="identity-item">
-          <p className="section-kicker">正在学习</p>
-          <p className="identity-value">{data.identity.learning}</p>
+      </article>
+
+      <article className="panel panel-full card home-capabilities-panel">
+        <div className="home-section-heading">
+          <div>
+            <p className="section-kicker">核心能力</p>
+            <h2>一条完整、可解释的中文文本分析链路</h2>
+          </div>
+          <p>从输入、处理到沉淀和模型追踪，每一环都保留清晰边界。</p>
+        </div>
+        <div className="home-capability-grid">
+          {capabilities.map((item) => (
+            <Link className="home-capability" href={item.href} key={item.index}>
+              <span className="home-capability-index">{item.index}</span>
+              <h3>{item.title}</h3>
+              <p>{item.description}</p>
+              <span className="home-capability-action">
+                {item.action} <span aria-hidden="true">↗</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </article>
+
+      <article className="panel panel-half card home-workflow-panel">
+        <p className="section-kicker">工作流程</p>
+        <h2>先脱敏，再进入后台任务</h2>
+        <ol className="home-workflow-list">
+          {workflow.map((item) => (
+            <li className="home-workflow-step" key={item.step}>
+              <span className="home-step-number">{item.step}</span>
+              <div>
+                <h3>{item.title}</h3>
+                <p>{item.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </article>
+
+      <article className="panel panel-half card home-privacy-panel">
+        <p className="section-kicker">{privacy.kicker}</p>
+        <h2>{privacy.title}</h2>
+        <p className="home-privacy-copy">{privacy.copy}</p>
+        <ul className="home-privacy-list">
+          {privacy.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <div className="home-privacy-links">
+          <Link href="/history">管理历史</Link>
+          <Link href="/models">查看模型说明</Link>
+        </div>
+      </article>
+
+      <article className="panel panel-full card home-closing-panel">
+        <div>
+          <p className="section-kicker">{closing.kicker}</p>
+          <h2>{closing.title}</h2>
+          <p>{closing.copy}</p>
+        </div>
+        <div className="home-closing-actions">
+          <Link className="primary-button home-primary-button" href="/text-lab">
+            去分析一段文本
+          </Link>
+          <Link className="secondary-button home-secondary-button" href={closing.href}>
+            {closing.action}
+          </Link>
         </div>
       </article>
     </AnimatedCardGrid>

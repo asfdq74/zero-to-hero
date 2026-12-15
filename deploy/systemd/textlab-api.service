@@ -1,0 +1,46 @@
+[Unit]
+Description=TextLab API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=textlab
+Group=textlab
+WorkingDirectory=/opt/textlab/current/backend
+EnvironmentFile=/etc/textlab/backend.env
+Environment=WORKER_INPROCESS=false
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/textlab/current/backend/.venv/bin/fastapi run --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=45
+TimeoutStopSec=20
+UMask=0077
+
+# The API process only needs read access to the active release and network access
+# to loopback PostgreSQL. No application data is written to the filesystem.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Sized for the API and the active char-nb model. Re-evaluate if SnowNLP is
+# restored as the active model.
+MemoryHigh=256M
+MemoryMax=384M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

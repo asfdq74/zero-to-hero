@@ -1,0 +1,11 @@
+[Unit]
+Description=Run TextLab PostgreSQL backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+Unit=textlab-backup.service
+
+[Install]
+WantedBy=timers.target
