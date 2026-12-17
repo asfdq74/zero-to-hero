@@ -71,7 +71,7 @@ test("jobs partial state exposes failure details and retries failed items", asyn
     score: 0.91,
     label: "偏积极",
     pinyin: "dì yī tiáo tuō mǐn wén běn",
-    model_version: "char-nb-ccsd-v2",
+    model_version: "char-linear-multidomain-v1",
     error_code: null,
     attempts: 1,
     created_at: now,

@@ -465,7 +465,7 @@ def test_metrics_endpoint_gauges_and_access_boundary(repo, settings, registry):
             assert f'textlab_queue_items{{status="{status}"}}' in body
         assert "textlab_database_up 1" in body
         assert (
-            'textlab_active_model_info{version="char-nb-ccsd-v2",backend="char_nb"} 1'
+            'textlab_active_model_info{version="char-linear-multidomain-v1",backend="char_linear"} 1'
             in body
         )
 

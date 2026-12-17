@@ -1,0 +1,103 @@
+{
+  "dataset_name": "Multilingual Sentiment Datasets: Chinese test split",
+  "repository": "https://github.com/tyqiangz/multilingual-sentiment-datasets",
+  "commit": "0f4d140251eda600db2be6ecd8f92dce454be2b7",
+  "retrieved_at_utc": "2026-12-16T11:52:43+00:00",
+  "source_csv": {
+    "url": "https://raw.githubusercontent.com/tyqiangz/multilingual-sentiment-datasets/0f4d140251eda600db2be6ecd8f92dce454be2b7/data/chinese/test.csv",
+    "bytes": 547674,
+    "sha256": "5e44c1335c36d5694dc50bff125d0a0c0d4b869968c06fa54ef43606767acce3"
+  },
+  "license": {
+    "repository_declared": "Apache-2.0",
+    "repository_url": "https://raw.githubusercontent.com/tyqiangz/multilingual-sentiment-datasets/0f4d140251eda600db2be6ecd8f92dce454be2b7/LICENSE",
+    "repository_bytes": 11357,
+    "repository_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "upstream_dataset": "amazon_reviews_multi (Chinese)",
+    "upstream_terms_url": "https://docs.opendata.aws/amazon-reviews-ml/license.txt",
+    "upstream_terms_note": "The aggregator repository is Apache-2.0, but the upstream Amazon corpus is limited to academic research and cannot be resold, republished, or used commercially. The recorded upstream terms URL returned HTTP 404 when checked on 2026-12-16; the Hugging Face dataset card and TensorFlow Datasets mirror preserve the same upstream restriction.",
+    "usage_note": "Research/portfolio evaluation only. Do not commit raw review rows to this repository and do not describe results as commercial-use clearance."
+  },
+  "source_label_map": {
+    "negative": "偏消极",
+    "neutral": "中性",
+    "positive": "偏积极"
+  },
+  "source_rows": 3000,
+  "source_label_counts": {
+    "偏消极": 1000,
+    "中性": 1000,
+    "偏积极": 1000
+  },
+  "text_length_chars": {
+    "min": 18,
+    "max": 833,
+    "mean": 51.95,
+    "p95": 132
+  },
+  "duplicate_audit": {
+    "unique_texts": 2998,
+    "duplicate_groups": 2,
+    "duplicate_extra_rows": 2,
+    "conflicting_duplicate_groups": 2,
+    "rows_in_conflicting_groups": 4,
+    "groups": [
+      {
+        "text_sha256": "1f0ad0271551c9b5c70994d9bf192ad866e8b26113689984730a72d21746c6bc",
+        "row_ids": [
+          "amazon-zh-test-1551",
+          "amazon-zh-test-2203"
+        ],
+        "labels": [
+          "中性",
+          "偏积极"
+        ],
+        "conflicting": true
+      },
+      {
+        "text_sha256": "b89c3fa6621df003a78082b80ea5ecdd7165594c842525672503793de3f5c20b",
+        "row_ids": [
+          "amazon-zh-test-1280",
+          "amazon-zh-test-2900"
+        ],
+        "labels": [
+          "中性",
+          "偏积极"
+        ],
+        "conflicting": true
+      }
+    ]
+  },
+  "prepared_files": {
+    "official": {
+      "file": "test.jsonl",
+      "rows": 3000,
+      "label_counts": {
+        "偏消极": 1000,
+        "中性": 1000,
+        "偏积极": 1000
+      },
+      "bytes": 629531,
+      "sha256": "1a36867a48a2a42f09dd411624f46bbf3306a6efd45074366b62148c31693172"
+    },
+    "clean_sensitivity": {
+      "file": "test_clean.jsonl",
+      "rows": 2996,
+      "label_counts": {
+        "偏消极": 1000,
+        "中性": 998,
+        "偏积极": 998
+      },
+      "bytes": 627963,
+      "sha256": "dd6a73aab27db503442be952f0a4e1b63f46b6db79a7d8538fcd4810445d92d1",
+      "excluded_rows": 4,
+      "exclusion_reason": "Sensitivity view only: remove every row whose exact text has conflicting labels in the official test split."
+    }
+  },
+  "reproduction_script": "backend/scripts/prepare_amazon_multilingual_test.py",
+  "notes": [
+    "The official view preserves all 3000 rows and row order for comparability with the published split.",
+    "The clean sensitivity view is secondary and does not replace the official metrics.",
+    "Raw texts are intentionally not committed; the script verifies and recreates both views."
+  ]
+}

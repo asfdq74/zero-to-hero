@@ -293,16 +293,19 @@ def test_legacy_cookie_is_reissued_and_failure_logs_do_not_echo_text(
 
 def test_migrated_default_model_loads_verified_ccsd_artifact(repo, settings):
     active = repo.get_active_model()
-    assert active["version"] == "char-nb-ccsd-v2"
-    assert active["backend"] == "char_nb"
+    assert active["version"] == "char-linear-multidomain-v1"
+    assert active["backend"] == "char_linear"
     assert active["artifact_sha256"] == (
-        "3446639528e32eff1e840d06628b0cc2d65bf4d65cced7df201625529933fb7e"
+        "12ba48a1e5bb77dd146ae927fab2982137e3ef0187b0670e7ebe860899ceefa7"
     )
-    assert active["metrics"]["macro_f1"] == 0.8647
-    assert active["metrics"]["peak_rss_mb"] == 50.8
+    assert active["metrics"]["macro_f1"] == 0.7649
+    assert active["metrics"]["peak_rss_mb"] == 69.2
     baseline = repo.get_model_info("snownlp-0.12.3")
-    assert baseline["metrics"]["macro_f1"] == 0.3848
-    assert baseline["metrics"]["peak_rss_mb"] == 407.6
+    assert baseline["metrics"]["macro_f1"] == 0.5518
+    assert baseline["metrics"]["peak_rss_mb"] == 424.5
+    previous = repo.get_model_info("char-nb-ccsd-v2")
+    assert previous["active"] is False
+    assert previous["metrics"]["macro_f1"] == 0.8647
 
     registry = ModelRegistry(repo, settings)
     registry.load()

@@ -126,3 +126,34 @@ PYTHONIOENCODING=utf-8 python scripts/evaluate_models.py \
 ```
 
 See `ccsd_v1_manifest.json`, `decision_policy.json`, the two `*_test_linux.json` reports, and `CCSD-LICENSE.txt` in this directory for machine-readable evidence.
+
+## Independent external blind evaluation (2026-12-16)
+
+After CCSD activation, the unchanged `char-nb-ccsd-v2` artifact and SnowNLP 0.12.3 were evaluated once on an independent 3,000-row balanced Chinese Amazon review test set from `tyqiangz/multilingual-sentiment-datasets` at commit `0f4d140251eda600db2be6ecd8f92dce454be2b7`. No external training, hyperparameter selection, calibration, or threshold tuning was performed.
+
+| Metric | SnowNLP 0.12.3 | `char-nb-ccsd-v2` |
+| --- | ---: | ---: |
+| Accuracy | 0.5720 | 0.5367 |
+| Macro-F1 | 0.4954 | 0.5286 |
+| Macro-F1 95% CI | [0.4825, 0.5092] | [0.5105, 0.5461] |
+| P95 latency, ms | 18.704 | 0.421 |
+| Peak RSS, MiB | 408.4 | 56.7 |
+
+The model keeps its latency and memory advantage, but external Macro-F1 drops from 0.8647 on CCSD to 0.5286. SnowNLP has higher accuracy and better positive/negative F1, while the lightweight model has much higher neutral F1 (0.4418 vs 0.1316). Two duplicate groups in the published test split carry conflicting neutral/positive labels; a secondary 2,996-row sensitivity view excluding all four rows yields nearly identical conclusions (lightweight model Macro-F1 0.5293, SnowNLP 0.4960).
+
+Raw review rows are not redistributed because the upstream Amazon terms are academic-research-only. This was the first untouched external blind evaluation of the active model; after these results were observed, the same split is no longer an untouched holdout for future tuning. Full protocol, confusion matrices, license boundary, and reproduction steps are in [external-amazon-zh/report.md](external-amazon-zh/report.md).
+
+## Multi-domain activation (2026-12-17)
+
+The external gap above was addressed with `char-linear-multidomain-v1`, a pure-Python hashed character 1–3-gram logistic model trained on cleaned Amazon Chinese train rows, conflict-free and product-grouped Chinese herbal-medicine reviews, plus a 10% CCSD train regression anchor. Final tests were executed only after `reports/model-eval/multidomain-v1/decision_policy.json` was frozen.
+
+| Dataset | Metric | `char-nb-ccsd-v2` | SnowNLP 0.12.3 | `char-linear-multidomain-v1` |
+| --- | --- | ---: | ---: | ---: |
+| TCM product-group holdout, 30,097 rows | Accuracy | 0.4747 | 0.7467 | **0.8767** |
+| TCM product-group holdout, 30,097 rows | Macro-F1 | 0.4249 | 0.5518 | **0.7649** |
+| Amazon post-hoc, 3,000 rows | Accuracy | 0.5367 | 0.5720 | **0.7470** |
+| Amazon post-hoc, 3,000 rows | Macro-F1 | 0.5286 | 0.4954 | **0.7466** |
+| CCSD regression, 900 rows | Macro-F1 | **0.8647** | 0.3848 | 0.8423 |
+| TCM holdout | P95 latency / peak RSS | 0.267 ms / 79.9 MiB | 13.877 ms / 424.5 MiB | **0.141 ms / 69.2 MiB** |
+
+All frozen acceptance criteria passed. The new artifact is 2,099,795 bytes with SHA-256 `12ba48a1e5bb77dd146ae927fab2982137e3ef0187b0670e7ebe860899ceefa7`. Migration `0003_char_linear_multidomain_v1` extends the allowed backend values to include `char_linear`, activates the new model, updates the default model version, and keeps `char-nb-ccsd-v2` inactive for rollback. Full data audit, confusion matrices, constraints, and reproduction steps are in [multidomain-v1/report.md](multidomain-v1/report.md).

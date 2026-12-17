@@ -1,0 +1,82 @@
+{
+  "model_version": "char-linear-multidomain-v1",
+  "artifact": {
+    "file": "backend/artifacts/char-linear-multidomain-v1.json",
+    "bytes": 2099795,
+    "sha256": "12ba48a1e5bb77dd146ae927fab2982137e3ef0187b0670e7ebe860899ceefa7"
+  },
+  "decision": {
+    "all_acceptance_criteria_passed": true,
+    "policy": "decision_policy.json",
+    "selected_epoch_on_validation": 3
+  },
+  "primary_tcm_test": {
+    "dataset": {"file": "tcm_test.jsonl", "rows": 30097, "sha256": "4fcf50a1f2717b30f87733d456600dc123938c9c673d10968722c62bb76cbd0c", "label_counts": {"偏消极": 4286, "中性": 4515, "偏积极": 21296}},
+    "char_linear": {
+      "accuracy": 0.8767,
+      "macro_f1": 0.7649,
+      "bootstrap_ci_95": {"accuracy": [0.8735, 0.88], "macro_f1": [0.7587, 0.7711]},
+      "per_class": {"偏消极": {"precision": 0.7317, "recall": 0.6867, "f1": 0.7085, "support": 4286}, "中性": {"precision": 0.6119, "recall": 0.6321, "f1": 0.6219, "support": 4515}, "偏积极": {"precision": 0.9617, "recall": 0.9668, "f1": 0.9642, "support": 21296}},
+      "confusion": {"偏消极": {"偏消极": 2943, "中性": 1205, "偏积极": 138}, "中性": {"偏消极": 978, "中性": 2854, "偏积极": 683}, "偏积极": {"偏消极": 101, "中性": 605, "偏积极": 20590}},
+      "latency_ms": {"mean": 0.062, "p50": 0.046, "p95": 0.141, "max": 0.902},
+      "load_time_ms": 30.142,
+      "rss_after_load_mb": 60.4,
+      "rss_after_eval_mb": 64.7,
+      "peak_rss_mb": 69.2
+    },
+    "char_nb_ccsd_v2": {
+      "accuracy": 0.4747,
+      "macro_f1": 0.4249,
+      "per_class": {"偏消极": {"precision": 0.2676, "recall": 0.6827, "f1": 0.3845, "support": 4286}, "中性": {"precision": 0.2303, "recall": 0.4368, "f1": 0.3016, "support": 4515}, "偏积极": {"precision": 0.8855, "recall": 0.4409, "f1": 0.5887, "support": 21296}},
+      "latency_ms": {"mean": 0.114, "p50": 0.082, "p95": 0.267, "max": 1.312},
+      "load_time_ms": 69.905,
+      "rss_after_load_mb": 75.7,
+      "rss_after_eval_mb": 80.0,
+      "peak_rss_mb": 79.9
+    },
+    "snownlp_0_12_3": {
+      "accuracy": 0.7467,
+      "macro_f1": 0.5518,
+      "bootstrap_ci_95": {"accuracy": [0.7427, 0.7506], "macro_f1": [0.5459, 0.5577]},
+      "per_class": {"偏消极": {"precision": 0.4419, "recall": 0.7984, "f1": 0.569, "support": 4286}, "中性": {"precision": 0.3256, "recall": 0.1471, "f1": 0.2026, "support": 4515}, "偏积极": {"precision": 0.905, "recall": 0.8634, "f1": 0.8837, "support": 21296}},
+      "latency_ms": {"mean": 5.48, "p50": 3.819, "p95": 13.877, "max": 75.026},
+      "load_time_ms": 4102.423,
+      "rss_after_load_mb": 418.0,
+      "rss_after_eval_mb": 422.5,
+      "peak_rss_mb": 424.5
+    }
+  },
+  "amazon_test_posthoc": {
+    "dataset": {"file": "test.jsonl", "rows": 3000, "sha256": "1a36867a48a2a42f09dd411624f46bbf3306a6efd45074366b62148c31693172"},
+    "accuracy": 0.747,
+    "macro_f1": 0.7466,
+    "bootstrap_ci_95": {"accuracy": [0.7317, 0.7623], "macro_f1": [0.7309, 0.7618]},
+    "per_class": {"偏消极": {"precision": 0.7558, "recall": 0.786, "f1": 0.7706, "support": 1000}, "中性": {"precision": 0.6608, "recall": 0.643, "f1": 0.6518, "support": 1000}, "偏积极": {"precision": 0.8227, "recall": 0.812, "f1": 0.8173, "support": 1000}},
+    "confusion": {"偏消极": {"偏消极": 786, "中性": 183, "偏积极": 31}, "中性": {"偏消极": 213, "中性": 643, "偏积极": 144}, "偏积极": {"偏消极": 41, "中性": 147, "偏积极": 812}},
+    "latency_ms": {"mean": 0.079, "p50": 0.054, "p95": 0.194, "max": 4.56},
+    "load_time_ms": 34.585,
+    "rss_after_load_mb": 38.7,
+    "rss_after_eval_mb": 39.2,
+    "peak_rss_mb": 39.1
+  },
+  "ccsd_regression_test": {
+    "dataset": {"file": "ccsd_test.jsonl", "rows": 900, "sha256": "f6a4a9ee62b059d0d3dfdc284a1b175b2578e5c534b6875fcca2912193892520"},
+    "accuracy": 0.8422,
+    "macro_f1": 0.8423,
+    "bootstrap_ci_95": {"accuracy": [0.8167, 0.8667], "macro_f1": [0.8169, 0.8666]},
+    "per_class": {"偏消极": {"precision": 0.8841, "recall": 0.8133, "f1": 0.8472, "support": 300}, "中性": {"precision": 0.8057, "recall": 0.8433, "f1": 0.8241, "support": 300}, "偏积极": {"precision": 0.8419, "recall": 0.87, "f1": 0.8557, "support": 300}},
+    "confusion": {"偏消极": {"偏消极": 244, "中性": 40, "偏积极": 16}, "中性": {"偏消极": 14, "中性": 253, "偏积极": 33}, "偏积极": {"偏消极": 18, "中性": 21, "偏积极": 261}},
+    "latency_ms": {"mean": 0.055, "p50": 0.054, "p95": 0.076, "max": 0.111},
+    "load_time_ms": 29.631,
+    "rss_after_load_mb": 37.3,
+    "rss_after_eval_mb": 37.5,
+    "peak_rss_mb": 37.7
+  },
+  "smoke_sanity": {
+    "dataset": {"file": "test_smoke.jsonl", "rows": 6},
+    "accuracy": 0.8333,
+    "macro_f1": 0.8222,
+    "bootstrap_ci_95": {"accuracy": [0.6667, 1.0], "macro_f1": [0.5556, 1.0]},
+    "per_class": {"偏消极": {"precision": 1.0, "recall": 1.0, "f1": 1.0, "support": 2}, "中性": {"precision": 1.0, "recall": 0.5, "f1": 0.6667, "support": 2}, "偏积极": {"precision": 0.6667, "recall": 1.0, "f1": 0.8, "support": 2}}
+  }
+}

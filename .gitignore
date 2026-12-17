@@ -24,6 +24,7 @@ __pycache__/
 htmlcov/
 backend/artifacts/*
 !backend/artifacts/char-nb-ccsd-v2.json
+!backend/artifacts/char-linear-multidomain-v1.json
 #local data
 backend/*.db
 /tmp_course_compare
