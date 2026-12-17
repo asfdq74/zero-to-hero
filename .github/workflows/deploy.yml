@@ -50,7 +50,6 @@ jobs:
           test -s out/jobs.html
           test -s out/history.html
           test -s out/dashboard.html
-          test -s out/models.html
 
       - name: 准备前后端不可变产物
         run: |
@@ -108,6 +107,6 @@ jobs:
           curl -fsS --retry 12 --retry-delay 2 --retry-all-errors \
             "$PUBLIC_BASE_URL/api/health/ready"
           curl -fsS --retry 6 --retry-delay 2 \
-            "$PUBLIC_BASE_URL/api/models" >/dev/null
+            "$PUBLIC_BASE_URL/api/profile" >/dev/null
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/")" = "200"
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/text-lab")" = "200"

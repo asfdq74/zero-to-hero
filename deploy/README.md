@@ -161,5 +161,5 @@ sudo /usr/local/lib/textlab/activate-release.sh \
 - [x] UFW 仅放行 22/80/443，8000 与 5432 只监听 loopback。
 - [x] production backup 已生成并验证可读，备份年龄小于 48 小时。
 - [x] Alembic `upgrade head` 在克隆/快照环境通过，记录迁移前后行数。
-- [x] 发布后验证 `/api/health/ready`、`/api/models`、一次分析任务与 worker RSS。
+- [x] 发布后验证 `/api/health/ready`、`/api/profile`、一次分析任务与 worker RSS。
 - [ ] 失败演练：故意使 readiness 失败，确认软链回到上一 release。
