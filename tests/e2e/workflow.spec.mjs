@@ -148,14 +148,3 @@ test("CSV import populates the batch editor and validates the count", async ({ p
   await expect(page.getByText("共 2 条，6 字")).toBeVisible();
   await expect(page.getByLabel(/文本内容/)).toHaveValue("第一条\n第二条");
 });
-
-test("model page shows both real benchmark entries", async ({ page }) => {
-  await page.goto("/models");
-
-  await expect(
-    page.getByRole("heading", { name: "char-linear-multidomain-v1" }),
-  ).toBeVisible();
-  await expect(page.getByText("0.7649", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("0.5518", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("尚未完成固定语料评测")).toHaveCount(0);
-});

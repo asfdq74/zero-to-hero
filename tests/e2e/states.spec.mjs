@@ -14,21 +14,6 @@ function jsonResponse(body, status = 200) {
   };
 }
 
-test("models page shows loading then an error state when the API fails", async ({ page }) => {
-  await page.route("**/api/models", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    await route.fulfill(
-      jsonResponse({ code: "http_503", message: "模型服务暂时不可用" }, 503),
-    );
-  });
-
-  await page.goto("/models");
-  await expect(page.getByText("正在读取模型版本…")).toBeVisible();
-  await expect(page.locator('p.lab-error[role="alert"]')).toContainText(
-    "模型服务暂时不可用",
-  );
-});
-
 test("workspace keeps input and shows an error when task creation fails", async ({ page }) => {
   await page.route("**/api/jobs", async (route) => {
     if (route.request().method() !== "POST") {

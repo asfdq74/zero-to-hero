@@ -17,7 +17,6 @@ export default function Nav() {
     { href: "/jobs", label: "任务" },
     { href: "/history", label: "历史" },
     { href: "/dashboard", label: "看板" },
-    { href: "/models", label: "模型" },
   ];
 
   return (
