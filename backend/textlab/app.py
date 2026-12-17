@@ -37,7 +37,6 @@ from .schemas import (
     JobCreateRequest,
     JobDetailOut,
     JobListResponse,
-    ModelsResponse,
     RedactionPreviewRequest,
     RedactionPreviewResponse,
 )
@@ -48,9 +47,9 @@ logger = logging.getLogger("textlab.app")
 PROFILE = {
     "heroEyebrow": "PRIVACY-FIRST TEXT WORKBENCH",
     "heroTitle": "文字实验室",
-    "heroSubtitle": "先脱敏，再分析。工作台面向中文文本，支持批量情绪分析和可追溯的模型评测。",
+    "heroSubtitle": "先脱敏，再分析。面向中文文本，支持批量任务、历史筛选与个人看板。",
     "primaryAction": {"label": "开始批量分析", "href": "/text-lab"},
-    "secondaryAction": {"label": "查看模型评测", "href": "/models"},
+    "secondaryAction": {"label": "打开个人看板", "href": "/dashboard"},
     "highlights": [
         {"value": "脱敏", "label": "先处理，再进入队列"},
         {"value": "50 条", "label": "单个任务批量上限"},
@@ -73,17 +72,17 @@ PROFILE = {
         },
         {
             "index": "03",
-            "title": "历史与看板",
-            "description": "支持游标分页和条件筛选，情绪分布也汇总在同一份脱敏记录上，可随时删除或清空。",
+            "title": "历史管理",
+            "description": "支持游标分页、情感/日期/关键词筛选、单条删除、清空和自动过期。",
             "href": "/history",
             "action": "查看历史记录",
         },
         {
             "index": "04",
-            "title": "模型评测",
-            "description": "每条结果保存模型版本；离线指标与用户反馈分开呈现，不混算成准确率。",
-            "href": "/models",
-            "action": "查看模型评测",
+            "title": "个人看板",
+            "description": "汇总分析总量、情感分布、时间趋势和代表性脱敏文本，支持按日期范围筛选。",
+            "href": "/dashboard",
+            "action": "查看分析看板",
         },
     ],
     "workflow": [
@@ -104,8 +103,8 @@ PROFILE = {
         },
         {
             "step": "04",
-            "title": "沉淀与评测",
-            "detail": "结果进入历史与看板，模型版本随每条分析记录一起保存。",
+            "title": "沉淀与看板",
+            "detail": "结果进入历史与看板，可筛选、删除或导出 CSV / JSON。",
         },
     ],
     "privacyBoundary": {
@@ -116,7 +115,7 @@ PROFILE = {
             "原始文本不写入数据库、应用日志或导出文件",
             "历史和导出只包含脱敏文本与命中统计",
             "未命中规则的内容应由使用者判断是否提交",
-            "用户反馈仅作为候选信号，不自动加入训练或测试集",
+            "用户反馈仅用于统计展示，不改变历史结果或分析模型",
         ],
     },
     "closing": {
@@ -232,7 +231,7 @@ def create_app(
     app = FastAPI(
         title="TextLab API",
         version="2.0.0",
-        description="隐私优先的中文文本批量分析与模型评测 API",
+        description="隐私优先的中文文本批量分析 API",
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
@@ -669,12 +668,5 @@ def create_app(
         if not feedback:
             raise HTTPException(status_code=404, detail="分析记录不存在")
         return feedback
-
-    @app.get("/api/models", response_model=ModelsResponse)
-    def list_models(
-        session=Depends(require_session),
-        repo: TextLabRepository = Depends(get_repository),
-    ):
-        return repo.list_models(session.session_id)
 
     return app

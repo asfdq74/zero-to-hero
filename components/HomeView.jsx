@@ -86,7 +86,7 @@ export default function HomeView() {
             <p className="section-kicker">核心能力</p>
             <h2>一条完整、可解释的中文文本分析链路</h2>
           </div>
-          <p>从输入、处理到沉淀和模型追踪，每一环都保留清晰边界。</p>
+          <p>从输入、处理到沉淀和看板，每一环都保留清晰边界。</p>
         </div>
         <div className="home-capability-grid">
           {capabilities.map((item) => (
@@ -129,7 +129,7 @@ export default function HomeView() {
         </ul>
         <div className="home-privacy-links">
           <Link href="/history">管理历史</Link>
-          <Link href="/models">查看模型说明</Link>
+          <Link href="/jobs">打开任务中心</Link>
         </div>
       </article>
 

@@ -39,7 +39,7 @@ test("keyboard navigation and reduced motion remain usable", async ({ page }) =>
 
 test("key product routes have no horizontal overflow on a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const routes = ["/", "/text-lab", "/jobs", "/history", "/dashboard", "/models"];
+  const routes = ["/", "/text-lab", "/jobs", "/history", "/dashboard"];
 
   for (const route of routes) {
     await page.goto(route);

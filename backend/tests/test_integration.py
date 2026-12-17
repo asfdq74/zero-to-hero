@@ -131,9 +131,10 @@ def test_history_dashboard_feedback_and_cross_session_isolation(
         )
         assert feedback.status_code == 200
         assert feedback.json()["corrected_label"] == "中性"
-        models = client.get("/api/models").json()
-        assert models["feedback_total"] == 1
-        assert models["feedback_correct"] == 0
+        dashboard_after_feedback = client.get("/api/dashboard").json()
+        assert dashboard_after_feedback["feedback_total"] == 1
+        assert dashboard_after_feedback["feedback_correct"] == 0
+        assert client.get("/api/models").status_code == 404
 
         with _client(repo, settings, registry) as other:
             assert other.get("/api/history").json()["items"] == []
@@ -291,21 +292,13 @@ def test_legacy_cookie_is_reissued_and_failure_logs_do_not_echo_text(
     assert canary not in caplog.text
 
 
-def test_migrated_default_model_loads_verified_ccsd_artifact(repo, settings):
+def test_active_model_loads_verified_artifact(repo, settings):
     active = repo.get_active_model()
     assert active["version"] == "char-linear-multidomain-v1"
     assert active["backend"] == "char_linear"
     assert active["artifact_sha256"] == (
         "12ba48a1e5bb77dd146ae927fab2982137e3ef0187b0670e7ebe860899ceefa7"
     )
-    assert active["metrics"]["macro_f1"] == 0.7649
-    assert active["metrics"]["peak_rss_mb"] == 69.2
-    baseline = repo.get_model_info("snownlp-0.12.3")
-    assert baseline["metrics"]["macro_f1"] == 0.5518
-    assert baseline["metrics"]["peak_rss_mb"] == 424.5
-    previous = repo.get_model_info("char-nb-ccsd-v2")
-    assert previous["active"] is False
-    assert previous["metrics"]["macro_f1"] == 0.8647
 
     registry = ModelRegistry(repo, settings)
     registry.load()

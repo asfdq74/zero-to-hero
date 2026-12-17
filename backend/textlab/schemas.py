@@ -153,23 +153,6 @@ class DashboardResponse(BaseModel):
     feedback_total: int
 
 
-class ModelVersionOut(BaseModel):
-    version: str
-    display_name: str
-    backend: str
-    active: bool
-    artifact_sha256: str | None
-    metrics: dict[str, object]
-    created_at: datetime | None
-
-
-class ModelsResponse(BaseModel):
-    active_version: str
-    versions: list[ModelVersionOut]
-    feedback_correct: int
-    feedback_total: int
-
-
 class ErrorResponse(BaseModel):
     code: str
     message: str

@@ -221,37 +221,6 @@ class TextLabRepository:
         ).fetchone()
         return int(row["correct"] or 0), int(row["total"] or 0)
 
-    def list_models(self, session_id: UUID) -> dict:
-        with self.db.connection() as connection:
-            rows = connection.execute(
-                """
-                SELECT version, display_name, backend, artifact_sha256,
-                       active, metrics, created_at
-                FROM model_versions
-                ORDER BY active DESC, created_at DESC, version
-                """
-            ).fetchall()
-            correct, total = self._feedback_summary(connection, session_id)
-        versions = [
-            {
-                "version": row["version"],
-                "display_name": row["display_name"],
-                "backend": row["backend"],
-                "artifact_sha256": row["artifact_sha256"],
-                "active": bool(row["active"]),
-                "metrics": row["metrics"] or {},
-                "created_at": row["created_at"],
-            }
-            for row in rows
-        ]
-        active = next((row["version"] for row in versions if row["active"]), "snownlp")
-        return {
-            "active_version": active,
-            "versions": versions,
-            "feedback_correct": correct,
-            "feedback_total": total,
-        }
-
     def create_job(
         self,
         *,
