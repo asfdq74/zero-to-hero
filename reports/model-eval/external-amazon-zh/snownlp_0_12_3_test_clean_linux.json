@@ -1,0 +1,100 @@
+{
+  "model_version": "snownlp-0.12.3",
+  "display_name": "SnowNLP 情感分析",
+  "backend": "snownlp",
+  "platform": {
+    "system": "Linux",
+    "release": "7.0.0-1017-azure",
+    "machine": "x86_64",
+    "python": "3.12.3"
+  },
+  "samples": 2996,
+  "label_counts": {
+    "偏消极": 1000,
+    "中性": 998,
+    "偏积极": 998
+  },
+  "accuracy": 0.5728,
+  "macro_f1": 0.496,
+  "bootstrap_ci_95": {
+    "method": "stratified_by_true_label_percentile",
+    "resamples": 2000,
+    "seed": 42,
+    "accuracy": [
+      0.5604,
+      0.5854
+    ],
+    "macro_f1": [
+      0.4828,
+      0.5098
+    ]
+  },
+  "per_class": {
+    "偏消极": {
+      "precision": 0.5573,
+      "recall": 0.832,
+      "f1": 0.6675,
+      "support": 1000
+    },
+    "中性": {
+      "precision": 0.4903,
+      "recall": 0.0762,
+      "f1": 0.1318,
+      "support": 998
+    },
+    "偏积极": {
+      "precision": 0.5994,
+      "recall": 0.8096,
+      "f1": 0.6888,
+      "support": 998
+    }
+  },
+  "confusion": {
+    "偏消极": {
+      "偏消极": 832,
+      "中性": 32,
+      "偏积极": 136
+    },
+    "中性": {
+      "偏消极": 518,
+      "中性": 76,
+      "偏积极": 404
+    },
+    "偏积极": {
+      "偏消极": 143,
+      "中性": 47,
+      "偏积极": 808
+    }
+  },
+  "latency_ms": {
+    "mean": 5.716,
+    "p50": 3.92,
+    "p95": 14.791,
+    "max": 102.459
+  },
+  "load_time_ms": 1807.591,
+  "warmup_predictions": 1,
+  "rss_after_load_mb": 411.9,
+  "rss_after_eval_mb": 412.4,
+  "peak_rss_mb": 412.3,
+  "dataset": {
+    "file": "test_clean.jsonl",
+    "view": "clean",
+    "rows": 2996,
+    "label_counts": {
+      "偏消极": 1000,
+      "中性": 998,
+      "偏积极": 998
+    },
+    "sha256": "dd6a73aab27db503442be952f0a4e1b63f46b6db79a7d8538fcd4810445d92d1",
+    "source_csv_sha256": "5e44c1335c36d5694dc50bff125d0a0c0d4b869968c06fa54ef43606767acce3",
+    "commit": "0f4d140251eda600db2be6ecd8f92dce454be2b7"
+  },
+  "artifact": {},
+  "measurement": {
+    "fresh_process": true,
+    "warmup_predictions": 1,
+    "production_service_modified": false,
+    "dataset_delivered_in_memory": true
+  }
+}

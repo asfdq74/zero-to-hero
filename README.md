@@ -102,7 +102,7 @@ export COOKIE_SECURE=false  # 仅纯 HTTP 本地调试；生产 HTTPS 不设置
 fastapi run --host 127.0.0.1 --port 8000
 ```
 
-默认 `WORKER_INPROCESS=true`，后端会在单进程内启动单并发 worker。迁移 `0002_char_nb_ccsd_v2` 后，仓库默认活跃模型为 `char-nb-ccsd-v2`；Linux 单进程基准峰值 RSS 为 50.8 MiB。需要拆分 API 与 worker 时，两者都设置 `$env:WORKER_INPROCESS = "false"`，API 继续运行 `fastapi run --host 127.0.0.1 --port 8000`，另开终端在 `backend` 目录执行 `python -m textlab.worker`；线上是否拆分仍需单独确认部署。
+默认 `WORKER_INPROCESS=true`，后端会在单进程内启动单并发 worker。迁移 `0003_char_linear_multidomain_v1` 后，仓库默认活跃模型为 `char-linear-multidomain-v1`；Linux 单进程主盲测峰值 RSS 为 69.2 MiB。需要拆分 API 与 worker 时，两者都设置 `$env:WORKER_INPROCESS = "false"`，API 继续运行 `fastapi run --host 127.0.0.1 --port 8000`，另开终端在 `backend` 目录执行 `python -m textlab.worker`；线上目前采用 API 与 worker 分进程运行。
 
 ### 3. 启动前端
 
@@ -207,18 +207,42 @@ npm audit --audit-level=high
 评测/训练脚本位于 `backend/scripts/`：
 
 - `prepare_ccsd_dataset.py`：下载并校验固定 commit 的 CCSD v1 与许可证，生成 seed 42 的分层 train/valid/test；
+- `prepare_amazon_multilingual_test.py`：校验固定 commit 的 Amazon 评论中文测试集与许可证，生成 3,000 条官方 JSONL、2,996 条冲突标签敏感性 JSONL 和去标识 manifest，原始文本不进入仓库；
+- `prepare_model_training_data.py`：校验 Amazon、中药评论与 CCSD 训练数据，清理冲突和重复文本，按商品分组切分中药数据并输出去标识训练 JSONL 与 manifest；离线解析 Parquet 需从 `backend/requirements-train.txt` 安装 PyArrow；
 - `train_char_nb.py`：用 JSONL 训练字符 n-gram 模型，支持 n-gram 范围、`alpha` 和校准样本权重；
-- `evaluate_models.py`：逐进程评估 SnowNLP 或 `char_nb`，输出宏平均 F1、每类指标、混淆矩阵、load time、P50/P95/max、稳定与峰值 RSS、平台及数据/产物 SHA-256。
+- `train_char_linear.py`：训练纯 Python 可运行的哈希字符 n-gram 三分类逻辑回归，按域和类别均衡采样，并只用验证集选择 epoch；
+- `evaluate_models.py`：逐进程评估 SnowNLP、`char_nb` 或 `char_linear`，输出 Accuracy、Macro-F1、分层 bootstrap 95% 置信区间、每类指标、混淆矩阵、load time、P50/P95/max、稳定与峰值 RSS、平台及数据/产物 SHA-256。
 
 首次使用先查看脚本帮助：
 
 ```powershell
 cd backend
 python scripts\train_char_nb.py --help
+python scripts\train_char_linear.py --help
 python scripts\evaluate_models.py --help
 ```
 
-正式评测记录见 [reports/model-eval/report.md](reports/model-eval/report.md)。在固定 CCSD v1 测试集和线上 2 vCPU / 836 MiB Linux 主机上：
+### 当前活跃模型：多领域 v1
+
+正式评测记录见 [multidomain-v1/report.md](reports/model-eval/multidomain-v1/report.md)。新模型使用 Amazon 中文评论训练 splits、去冲突并按商品分组切分的中药评论数据，以及小比例 CCSD train 回归锚点；最终测试集在门槛冻结前未查看。
+
+在 2 vCPU / 836 MiB 线上 Linux 主机上：
+
+| 指标 | SnowNLP 0.12.3 | `char-nb-ccsd-v2` | `char-linear-multidomain-v1` |
+| --- | ---: | ---: | ---: |
+| TCM 留出集 Accuracy（30,097 条） | 0.7467 | 0.4747 | **0.8767** |
+| TCM 留出集 Macro-F1 | 0.5518 | 0.4249 | **0.7649** |
+| Amazon post-hoc Macro-F1（3,000 条） | 0.4954 | 0.5286 | **0.7466** |
+| CCSD 回归 Macro-F1（900 条） | 0.3848 | 0.8647 | 0.8423 |
+| TCM P95 延迟 | 13.877 ms | 0.267 ms | **0.141 ms** |
+| TCM 峰值 RSS | 424.5 MiB | 79.9 MiB | **69.2 MiB** |
+| Artifact | 依赖安装包 | 2.40 MiB | 2.00 MiB |
+
+`char-linear-multidomain-v1` 经迁移 `0003_char_linear_multidomain_v1` 设为默认活跃模型；旧模型保留为 inactive。TCM 主盲测通过 0.70 Macro-F1、相对基线提升、延迟 <= 5 ms、峰值 RSS <= 150 MiB 等全部门槛；中药评论领域较窄且许可证只有声明，结果仅用于非商业研究与作品集展示。
+
+### 历史模型：CCSD v2 内部评测
+
+历史评测记录见 [reports/model-eval/report.md](reports/model-eval/report.md)。在固定 CCSD v1 测试集和线上 2 vCPU / 836 MiB Linux 主机上：
 
 | 指标 | SnowNLP 0.12.3 | `char-nb-ccsd-v2` |
 | --- | ---: | ---: |
@@ -227,7 +251,20 @@ python scripts\evaluate_models.py --help
 | 稳定 RSS / 峰值 RSS | 406.6 / 407.6 MiB | 44.2 / 50.8 MiB |
 | Artifact | 依赖安装包 | 2.40 MiB |
 
-`char-nb-ccsd-v2` 经迁移 `0002_char_nb_ccsd_v2` 设为仓库默认活跃模型；SnowNLP 仅作为离线基线。CCSD 是口语扰动三分类语料，结果不代表所有领域；v1 曾通过 CCSD 测试但在通用短句抽查中误判，已否决并记录在报告中。仓库不提交原始数据行。
+`char-nb-ccsd-v2` 曾由迁移 `0002_char_nb_ccsd_v2` 启用，当前保留为 inactive；SnowNLP 仅作为离线基线。CCSD 是口语扰动三分类语料，结果不代表所有领域；仓库不提交原始数据行。
+
+### 独立外部盲测
+
+2026-12-16 首次用未参与训练和调参的 Amazon 评论中文测试集（3,000 条，三类各 1,000）盲测线上产物。原始评论不提交到仓库，固定 commit、源 CSV SHA-256、两组冲突标签审计与复现脚本见 [外部盲测报告](reports/model-eval/external-amazon-zh/report.md)。
+
+| 指标 | SnowNLP 0.12.3 | 上一版 `char-nb-ccsd-v2` |
+| --- | ---: | ---: |
+| Accuracy | 0.5720 | 0.5367 |
+| Macro-F1 | 0.4954 | 0.5286 |
+| P95 延迟 | 18.704 ms | 0.421 ms |
+| 峰值 RSS | 408.4 MiB | 56.7 MiB |
+
+该盲测暴露了上一版模型的跨域泛化缺口：Macro-F1 仅 0.5286，且 Accuracy 低于 SnowNLP。新模型使用 Amazon train/TCM train 改进后，在 Amazon 测试集取得 0.7466 Macro-F1，并以未查看的 TCM 留出集取得 0.7649 作为主验收指标；Amazon 测试已成为 post-hoc 对照，不能继续称为 untouched holdout。
 
 `backend/tests/data/train_smoke.jsonl` 与 `backend/tests/data/test_smoke.jsonl` 为 18/6 条合成 smoke 数据：本轮仅用于 v2 通用域校准与上线前 sanity gate，**不能作为总体准确率或简历指标**。
 

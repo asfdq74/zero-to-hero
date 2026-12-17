@@ -12,6 +12,7 @@ const PAGE_SUBTITLE = "查看当前启用的模型版本、离线评测指标与
 const BACKEND_LABELS = {
   snownlp: "SnowNLP 基线",
   char_nb: "字符 N-gram 朴素贝叶斯",
+  char_linear: "字符 N-gram 哈希逻辑回归",
 };
 
 export default function ModelsView() {

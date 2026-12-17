@@ -45,7 +45,9 @@ test("real analysis, feedback, export, dashboard, history filters and deletion w
   await expect(resultSection).toContainText("[邮箱#1]");
   await expect(resultSection).not.toContainText(PHONE);
   await expect(resultSection).not.toContainText(EMAIL);
-  await expect(resultSection.getByText("char-nb-ccsd-v2")).toHaveCount(2);
+  await expect(
+    resultSection.getByText("char-linear-multidomain-v1"),
+  ).toHaveCount(2);
   await expect(resultSection.getByText("偏积极", { exact: true })).toHaveCount(2);
 
   await resultSection.getByRole("button", { name: "正确" }).first().click();
@@ -56,7 +58,9 @@ test("real analysis, feedback, export, dashboard, history filters and deletion w
   await expect(page.getByRole("button", { name: /任务 …/ }).first()).toBeVisible();
   await expect(page.getByText("任务详情")).toBeVisible();
   await expect(page.locator(".detail-items")).toContainText("[手机号#1]");
-  await expect(page.locator(".detail-items")).toContainText("char-nb-ccsd-v2");
+  await expect(page.locator(".detail-items")).toContainText(
+    "char-linear-multidomain-v1",
+  );
 
   const [csvDownload] = await Promise.all([
     page.waitForEvent("download"),
@@ -67,7 +71,7 @@ test("real analysis, feedback, export, dashboard, history filters and deletion w
   expect(csv).toContain("[手机号#1]");
   expect(csv).toContain("[邮箱#1]");
   expect(csv).toContain("'=SUM(1,1)");
-  expect(csv).toContain("char-nb-ccsd-v2");
+  expect(csv).toContain("char-linear-multidomain-v1");
   expect(csv).not.toContain(PHONE);
   expect(csv).not.toContain(EMAIL);
 
@@ -80,8 +84,8 @@ test("real analysis, feedback, export, dashboard, history filters and deletion w
   expect(json.status).toBe("succeeded");
   expect(json.items).toHaveLength(2);
   expect(json.items.map((item) => item.model_version)).toEqual([
-    "char-nb-ccsd-v2",
-    "char-nb-ccsd-v2",
+    "char-linear-multidomain-v1",
+    "char-linear-multidomain-v1",
   ]);
   expect(JSON.stringify(json)).not.toContain(PHONE);
   expect(JSON.stringify(json)).not.toContain(EMAIL);
@@ -148,8 +152,10 @@ test("CSV import populates the batch editor and validates the count", async ({ p
 test("model page shows both real benchmark entries", async ({ page }) => {
   await page.goto("/models");
 
-  await expect(page.getByRole("heading", { name: "char-nb-ccsd-v2" })).toBeVisible();
-  await expect(page.getByText("0.8647", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("0.3848", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "char-linear-multidomain-v1" }),
+  ).toBeVisible();
+  await expect(page.getByText("0.7649", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("0.5518", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("尚未完成固定语料评测")).toHaveCount(0);
 });

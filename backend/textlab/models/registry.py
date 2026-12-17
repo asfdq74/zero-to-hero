@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Callable
 
 from .base import ModelInfo, SentimentModel
+from .char_linear import CharHashedLogisticRegression
 from .char_nb import CharNgramNaiveBayes
 from .snownlp_model import SnowNLPModel
 
@@ -60,6 +61,13 @@ class ModelRegistry:
                 else self.settings.model_artifact_dir / f"{info.version}.json"
             )
             return CharNgramNaiveBayes(info, path)
+        if info.backend == "char_linear":
+            path = (
+                artifact
+                if info.artifact_file
+                else self.settings.model_artifact_dir / f"{info.version}.json"
+            )
+            return CharHashedLogisticRegression(info, path)
         raise ValueError(f"unsupported model backend: {info.backend}")
 
     def load(self) -> None:
