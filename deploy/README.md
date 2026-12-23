@@ -1,7 +1,7 @@
 # TextLab 部署模板与操作说明
 
 > 2026-12-15：本目录模板已按 venv + systemd 运行时应用到线上服务器，实际域名为 `asdfq.de5.net`，运行时目录为 `/opt/textlab/current`，发布账号为受限 `deployer`，服务账号为无 sudo `textlab`。过程记录见 `docs/repairs/deployment-rollout.md`。
-> 2026-12-23：部署模板已切换为**后端容器镜像 + compose 运行时**（`deploy/docker/`），并完成首次生产容器发布与公网验证；回滚演练与旧镜像清理策略仍待执行，记录见下文“容器化切换记录”。
+> 2026-12-23：部署模板已切换为**后端容器镜像 + compose 运行时**（`deploy/docker/`），并完成首次生产容器发布、公网验证、readiness 失败回滚演练与旧 release/镜像清理，记录见下文“容器化切换记录”。
 > 后续修改仍应先审查、备份并在 staging 验证，再执行发布。
 
 ## 目标布局
@@ -191,7 +191,25 @@ sudo /usr/local/lib/textlab/activate-release.sh \
   --confirm-skip-migrations
 ```
 
-当前 `0001`/`0002` 迁移不能盲目 downgrade；若 schema 已发生破坏性变化，应恢复到升级前备份，而不是仅切换代码。镜像标签会保留在本地 Docker 中，清理旧 release 目录时不要误删仍需回滚的镜像；磁盘空间有限时可先确认保留策略再 `docker image rm`。
+当前 `0001`/`0002` 迁移不能盲目 downgrade；若 schema 已发生破坏性变化，应恢复到升级前备份，而不是仅切换代码。镜像标签会保留在本地 Docker 中，清理旧 release 目录时不要误删仍需回滚的镜像；磁盘空间有限时使用下方清理脚本。
+
+## 旧 release 与镜像清理
+
+脚本 `/usr/local/lib/textlab/prune-releases.sh`（随 `deploy/scripts/*.sh` 安装）默认 dry-run，确认列表后再加 `--apply`：
+
+```bash
+sudo /usr/local/lib/textlab/prune-releases.sh --keep-previous 1
+sudo /usr/local/lib/textlab/prune-releases.sh --keep-previous 1 --apply
+```
+
+保留规则：
+
+- 始终保留 `/opt/textlab/current` 指向的 release；
+- 保留最近 `--keep-previous N`（默认 1）个其他容器化 release（含合法 `image.env`），用于人工回滚；
+- 保留被运行中容器使用的镜像对应的 release；
+- 删除其余 `/opt/textlab/releases/*` 目录（包括无法再被容器单元使用的旧 venv release）；
+- 删除未被保留 release 引用、且未被运行容器使用的 `textlab-backend:*` 镜像标签；
+- 不触碰 `/var/backups/textlab/`、数据库和非 `textlab-backend` 镜像。
 
 ## 容器化切换记录（2026-12-23）
 
@@ -200,8 +218,8 @@ sudo /usr/local/lib/textlab/activate-release.sh \
 - [x] 核对 `/etc/textlab/migrate.env`、`/etc/textlab/backend.env` 为纯 `KEY=VALUE` 格式。
 - [x] 首次容器发布前生成并校验生产备份（`pg_restore --list`）。
 - [x] 完成首次容器发布（run `51273952839`，release 镜像 `textlab-backend:118078d...`），验证公网 `/api/health/ready`、合成分析任务、worker 日志与容器安全/资源参数。
-- [ ] 完成一次故意使 readiness 失败的容器自动回滚演练。
-- [ ] 明确旧 release 目录与旧镜像的保留/清理策略。
+- [x] 完成一次故意使 readiness 失败的容器自动回滚演练：使用基于当前镜像构建的 `/api/health/ready` 返回 404 的 drill release，激活后 30 次探测失败，脚本输出 `rollback_ok` 并切回当前 release，最终 readiness 返回 200。
+- [x] 安装并执行 `prune-releases.sh`：保留当前 `7dbad17` 与上一容器 release `1fd600e`，删除 drill 产物、7 个旧 release 目录与 2 个旧镜像；磁盘可用空间从 49G 增至 51G。
 - [ ] 观察一段时间后确认是否调整 compose 的 256 MiB / 192 MiB 上限。
 
 > 首次容器发布曾因 `ProtectHome=true` 隐藏 `/root/.docker/config.json` 导致 Docker CLI 找不到 compose 插件而失败；已通过 `Environment=DOCKER_CONFIG=/etc/textlab/docker-config` 修复并保留全部 systemd 沙箱指令。

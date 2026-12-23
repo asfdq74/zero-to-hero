@@ -39,9 +39,10 @@
 - 容器验收：`textlab-api` 与 `textlab-worker` 均以 `10001:10001`、只读根文件系统、`cap_drop=ALL`、`no-new-privileges`、host 网络运行；API 健康检查 healthy，实测内存 API ≈123.3 MiB / 256 MiB、worker ≈87.05 MiB / 192 MiB。
 - 合成闭环：通过公网创建单条分析任务返回 202，worker 处理成功并写入 `model_version=char-linear-multidomain-v1`，随后删除该历史记录返回 200。
 - CI 的 `backend-image`、后端测试、前端测试与浏览器 E2E 均通过；备份在发布前生成并通过 `pg_restore --list` 校验。
+- 回滚演练：基于当前镜像构建临时 drill release，使 `/api/health/ready` 返回 404；激活后 readiness 连续 30 次失败，脚本自动输出 `rollback_ok` 切回 `7dbad17`，容器恢复 healthy 且本机 readiness 返回 200。
+- 清理策略：新增 `deploy/scripts/prune-releases.sh`（默认 dry-run，`--apply` 删除），保留当前 release、最近一个其他容器化 release 以及运行中镜像；已安装到 `/usr/local/lib/textlab/prune-releases.sh` 并清理 drill 产物、7 个旧 release（含 5 个旧 venv release）与 2 个旧镜像，磁盘可用空间从 49G 增至 51G。
 
 尚未执行：
 
-- 故意使 readiness 失败并验证自动回滚到上一容器化 release 的演练；
-- 旧 release 目录与旧镜像的保留/清理策略；当前每个镜像约 638 MiB，需按磁盘预算定期清理非回滚目标；
-- 远端对象存储备份 hook 与外部 uptime/SLO 告警。
+- 远端对象存储备份 hook 与外部 uptime/SLO 告警；
+- 后续按维护窗口定期执行 `prune-releases.sh` 并观察内存上限是否需要调整。
