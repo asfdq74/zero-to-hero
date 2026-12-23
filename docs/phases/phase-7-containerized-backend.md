@@ -14,7 +14,7 @@
 - CI 新增 `backend-image` 任务：校验 compose 配置、构建镜像，并在只读无网络容器内加载 artifact 执行一次真实推理自检。
 - 发布工作流改为在 Actions 构建镜像并打包上传，服务器不再安装 Python 依赖。
 - `activate-release.sh` 改为加载镜像、校验 `--image-tag`、写入 release 的 `image.env`、用临时只读非 root 容器执行 Alembic 迁移，并在就绪失败时切回上一容器化 release。
-- systemd API/worker 单元改为 root 包装单元，仅调用固定路径的 root-owned compose 模板；容器状态与配置不再由 `deployer` 可写文件决定。
+- systemd API/worker 单元改为 root 包装单元，仅调用固定路径的 root-owned compose 模板；容器状态与配置不再由 `deployer` 可写文件决定。单元通过 `DOCKER_CONFIG=/etc/textlab/docker-config` 解决 `ProtectHome=true` 下 Docker CLI 找不到 compose 插件的问题，同时保留原有沙箱指令。
 - Nginx 模板移除阶段 6 已删除的 `/api/models` 代理块，未知 API 统一由 Nginx 404。
 - README 与 `deploy/README.md` 同步更新运行时布局、备份迁移说明、回滚边界与人工切换清单。
 

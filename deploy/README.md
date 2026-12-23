@@ -77,12 +77,15 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 5. 安装后端运行时模板、systemd 单元与备份定时器：
 
 ```bash
+sudo install -d -o root -g root -m 0700 /etc/textlab/docker-config
 sudo install -d -m 0755 /usr/local/lib/textlab
 sudo install -m 0755 deploy/scripts/*.sh /usr/local/lib/textlab/
 sudo install -m 0644 deploy/docker/compose.yaml /usr/local/lib/textlab/compose.yaml
 sudo install -m 0644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
+
+`/etc/textlab/docker-config` 为空目录，通过 `DOCKER_CONFIG` 提供给 root 包装单元，避免 `ProtectHome=true` 隐藏 `/root/.docker/config.json` 后 Docker CLI 无法发现 compose 插件。
 
 `nginx/textlab.conf` 中 `/api/models` 已随阶段 6 移除，未知 `/api/*` 直接由 Nginx 返回 404。
 
