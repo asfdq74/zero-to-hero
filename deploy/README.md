@@ -1,7 +1,7 @@
 # TextLab 部署模板与操作说明
 
 > 2026-12-15：本目录模板已按 venv + systemd 运行时应用到线上服务器，实际域名为 `asdfq.de5.net`，运行时目录为 `/opt/textlab/current`，发布账号为受限 `deployer`，服务账号为无 sudo `textlab`。过程记录见 `docs/repairs/deployment-rollout.md`。
-> 2026-12-23：仓库部署模板已切换为**后端容器镜像 + compose 运行时**（`deploy/docker/`）。线上服务器尚未安装 Docker 或切换容器运行时；切换属于高影响操作，需按本文“容器化切换前待办”人工确认后执行。
+> 2026-12-23：部署模板已切换为**后端容器镜像 + compose 运行时**（`deploy/docker/`），并完成首次生产容器发布与公网验证；回滚演练与旧镜像清理策略仍待执行，记录见下文“容器化切换记录”。
 > 后续修改仍应先审查、备份并在 staging 验证，再执行发布。
 
 ## 目标布局
@@ -77,12 +77,15 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 5. 安装后端运行时模板、systemd 单元与备份定时器：
 
 ```bash
+sudo install -d -o root -g root -m 0700 /etc/textlab/docker-config
 sudo install -d -m 0755 /usr/local/lib/textlab
 sudo install -m 0755 deploy/scripts/*.sh /usr/local/lib/textlab/
 sudo install -m 0644 deploy/docker/compose.yaml /usr/local/lib/textlab/compose.yaml
 sudo install -m 0644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
+
+`/etc/textlab/docker-config` 为空目录，通过 `DOCKER_CONFIG` 提供给 root 包装单元，避免 `ProtectHome=true` 隐藏 `/root/.docker/config.json` 后 Docker CLI 无法发现 compose 插件。
 
 `nginx/textlab.conf` 中 `/api/models` 已随阶段 6 移除，未知 `/api/*` 直接由 Nginx 返回 404。
 
@@ -190,15 +193,18 @@ sudo /usr/local/lib/textlab/activate-release.sh \
 
 当前 `0001`/`0002` 迁移不能盲目 downgrade；若 schema 已发生破坏性变化，应恢复到升级前备份，而不是仅切换代码。镜像标签会保留在本地 Docker 中，清理旧 release 目录时不要误删仍需回滚的镜像；磁盘空间有限时可先确认保留策略再 `docker image rm`。
 
-## 容器化切换前待办（需人工确认）
+## 容器化切换记录（2026-12-23）
 
-- [ ] 在服务器安装 Docker Engine 与 compose 插件（高影响操作，执行前单独确认）。
-- [ ] 安装 root-owned `/usr/local/lib/textlab/compose.yaml`、更新后的 `activate-release.sh` 与 systemd API/worker 单元，执行 `systemd-analyze verify`。
-- [ ] 核对 `/etc/textlab/migrate.env`、`/etc/textlab/backend.env` 为纯 `KEY=VALUE` 格式。
-- [ ] 完成最新生产备份，并在隔离库验证可恢复。
-- [ ] 维护窗口内执行首次容器发布，验证 `/api/health/ready`、真实分析任务、worker 日志与容器资源/安全参数（非 root、只读根文件系统、cap drop、内存上限）。
-- [ ] 记录首次切换的人工回滚步骤，并完成一次故意使 readiness 失败的容器回滚演练。
-- [ ] 观察一段时间后确认沙箱主机内存是否可收紧/放宽 compose 的 256 MiB / 192 MiB 上限。
+- [x] 在服务器安装 Docker Engine `29.1.3` 与 compose `2.40.3`。
+- [x] 安装 root-owned `/usr/local/lib/textlab/compose.yaml`、更新后的 `activate-release.sh`、systemd API/worker 单元与 `/etc/textlab/docker-config`，`systemd-analyze verify` 通过。
+- [x] 核对 `/etc/textlab/migrate.env`、`/etc/textlab/backend.env` 为纯 `KEY=VALUE` 格式。
+- [x] 首次容器发布前生成并校验生产备份（`pg_restore --list`）。
+- [x] 完成首次容器发布（run `51273952839`，release 镜像 `textlab-backend:118078d...`），验证公网 `/api/health/ready`、合成分析任务、worker 日志与容器安全/资源参数。
+- [ ] 完成一次故意使 readiness 失败的容器自动回滚演练。
+- [ ] 明确旧 release 目录与旧镜像的保留/清理策略。
+- [ ] 观察一段时间后确认是否调整 compose 的 256 MiB / 192 MiB 上限。
+
+> 首次容器发布曾因 `ProtectHome=true` 隐藏 `/root/.docker/config.json` 导致 Docker CLI 找不到 compose 插件而失败；已通过 `Environment=DOCKER_CONFIG=/etc/textlab/docker-config` 修复并保留全部 systemd 沙箱指令。
 
 ## 上线前检查表（2026-12-15 venv 运行时记录）
 
