@@ -1,6 +1,7 @@
 # TextLab 部署模板与操作说明
 
-> 2026-12-15：本目录模板已应用到线上服务器，实际域名为 `asdfq.de5.net`，运行时目录为 `/opt/textlab/current`，发布账号为受限 `deployer`，服务账号为无 sudo `textlab`。过程记录见 `docs/repairs/deployment-rollout.md`。
+> 2026-12-15：本目录模板已按 venv + systemd 运行时应用到线上服务器，实际域名为 `asdfq.de5.net`，运行时目录为 `/opt/textlab/current`，发布账号为受限 `deployer`，服务账号为无 sudo `textlab`。过程记录见 `docs/repairs/deployment-rollout.md`。
+> 2026-12-23：仓库部署模板已切换为**后端容器镜像 + compose 运行时**（`deploy/docker/`）。线上服务器尚未安装 Docker 或切换容器运行时；切换属于高影响操作，需按本文“容器化切换前待办”人工确认后执行。
 > 后续修改仍应先审查、备份并在 staging 验证，再执行发布。
 
 ## 目标布局
@@ -8,24 +9,21 @@
 ```text
 /opt/textlab/
   releases/<release-id>/
-    backend/
-      .venv/
-      alembic.ini
-      migrations/
-      textlab/
-      artifacts/
-    out/
+    out/                   # Next.js 静态产物
+    backend-image.tar.gz   # GitHub Actions 构建的后端镜像归档
+    image.env              # root:root 0600，activate-release.sh 写入
   current -> releases/<release-id>
 
 /etc/textlab/
   backend.env       # root:textlab 0640，运行时数据库角色，无 DDL 权限
-  migrate.env       # root:root 0600，迁移角色
+  migrate.env       # root:root 0600，迁移角色；纯 KEY=VALUE 格式
   backup.env        # root:root 0600，备份角色
 
 /usr/local/lib/textlab/
   activate-release.sh
   backup-postgres.sh
   restore-postgres.sh
+  compose.yaml      # root:root 0644，容器运行时模板
 
 /var/backups/textlab/    # postgres:postgres 0700
 /var/www/letsencrypt/    # ACME HTTP-01 挑战目录
@@ -37,9 +35,10 @@
 
 目标账号：
 
-- `admin`：人工 SSH 管理，不运行应用。
-- `deployer`：上传并解压不可变 release；不能使用完整 sudo。
-- `textlab`：`/usr/sbin/nologin`，只运行 API 与 worker，无 sudo。
+- `admin`：人工 SSH 管理，负责安装 Docker、systemd 单元与运行时模板，不运行应用。
+- `deployer`：上传 release 镜像归档与前端静态产物；不能使用完整 sudo，也不需要访问 Docker socket。
+- `textlab`：应用进程在容器内以 uid/gid `10001` 运行，宿主机账号不再直接运行 API/worker，无 sudo。
+- systemd 包装单元以 root 身份仅执行固定的 `docker compose` 启停命令；容器隔离由 compose 模板和 Docker 提供。
 
 `deployer` 的 sudoers 只应允许执行发布脚本，例如：
 
@@ -47,7 +46,27 @@
 deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 ```
 
-发布脚本自身负责迁移、软链切换、重启与失败回滚。发布账号不应直接获得 `systemctl` 或 shell 的通用 root 权限。安装 Sudoers 前必须执行 `visudo -cf` 校验。
+发布脚本自身负责镜像加载、迁移、软链切换、重启与失败回滚。发布账号不应直接获得 `systemctl`、`docker` 或 shell 的通用 root 权限。安装 Sudoers 前必须执行 `visudo -cf` 校验。
+
+## 后端容器运行时
+
+镜像在 GitHub Actions 中由 `deploy/docker/backend.Dockerfile` 构建，服务器不构建镜像、不安装 Python 或 Node：
+
+- 基础镜像 `python:3.12-slim`，安装 `backend/requirements.txt`；
+- 镜像内只复制 `main.py`、`alembic.ini`、`textlab/`、`migrations/`、`artifacts/`；
+- 镜像默认用户 `10001:10001`，`WORKER_INPROCESS=false`；
+- `.dockerignore` 排除 `.env*`、虚拟环境、测试、脚本、前端与文档，避免把本地数据带入构建上下文。
+
+`deploy/docker/compose.yaml` 定义 API 与 worker 两个容器，共享同一不可变镜像：
+
+- `network_mode: host`：保持只监听 `127.0.0.1:8000` 的 API 与回环 PostgreSQL、Nginx 的现有连接方式，不额外暴露端口；
+- 容器内 `read_only: true`、`/tmp` 16 MiB tmpfs、`cap_drop: ALL`、`no-new-privileges:true`、`pids_limit: 128`、`cpus: 1.0`；
+- 内存上限 API 256 MiB、worker 192 MiB，`memswap_limit` 与 `mem_limit` 相同以禁用容器 swap；当前轻量模型盲测峰值 RSS 69.2 MiB，上线后按实测再评估；
+- API 健康检查访问 `http://127.0.0.1:8000/api/health/ready`；日志走 `json-file`，单文件 10 MiB、保留 3 个；
+- 镜像通过 `${TEXT_LAB_IMAGE}` 指定，值来自当前 release 的 `image.env`，因此回滚只需切回软链，无需重新加载旧镜像；
+- `db` 仍由宿主机 PostgreSQL 16 提供，`backup-postgres.sh` 与恢复脚本不进入容器。
+
+`compose.yaml` 必须由 root 安装到 `/usr/local/lib/textlab/compose.yaml`，不要放到 `deployer` 可写的 release 目录中。
 
 ## Nginx、systemd 与证书
 
@@ -55,7 +74,17 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 2. 核对 128 KiB 请求体上限与当前 20,000 字批量限制的关系。
 3. 确认静态目录为 `/opt/textlab/current/out`，`www-data` 可穿过 `/opt/textlab` 读取当前 release。
 4. 获准后执行 `nginx -t` 再 reload，不要直接覆盖现有生产配置。
-5. 将 `systemd/*.service` 与 `textlab-backup.timer` 安装到 `/etc/systemd/system/`，执行 `systemctl daemon-reload`。
+5. 安装后端运行时模板、systemd 单元与备份定时器：
+
+```bash
+sudo install -d -m 0755 /usr/local/lib/textlab
+sudo install -m 0755 deploy/scripts/*.sh /usr/local/lib/textlab/
+sudo install -m 0644 deploy/docker/compose.yaml /usr/local/lib/textlab/compose.yaml
+sudo install -m 0644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+`nginx/textlab.conf` 中 `/api/models` 已随阶段 6 移除，未知 `/api/*` 直接由 Nginx 返回 404。
 
 安全约束：
 
@@ -63,7 +92,7 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 - 日志格式只记录 `$uri`，不包含 query string、请求体、分析文本或 Cookie。
 - `/metrics` 只允许 loopback 和明确的管理网段。
 - CSP 默认不启用 Google Analytics；启用 `NEXT_PUBLIC_GA_ID` 前必须先扩展 CSP 并在前端完成显式同意。
-- API 与 worker 默认预算分别为 384 MiB / 640 MiB；worker 上限保留 SnowNLP 回滚空间，当前轻量模型实测峰值 50.8 MiB。
+- 宿主机 Docker 安装、`docker` 组与 socket 权限需人工确认；除 root 包装单元与发布脚本外，不建议把普通账号加入 `docker` 组。
 
 ## 备份与恢复
 
@@ -73,6 +102,7 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 /usr/local/lib/textlab/backup-postgres.sh
 /usr/local/lib/textlab/restore-postgres.sh
 /usr/local/lib/textlab/activate-release.sh
+/usr/local/lib/textlab/compose.yaml
 ```
 
 安装时先准备目录并设置脚本权限：
@@ -81,6 +111,7 @@ deployer ALL=(root) NOPASSWD: /usr/local/lib/textlab/activate-release.sh *
 sudo install -d -o postgres -g postgres -m 0700 /var/backups/textlab
 sudo install -d -m 0755 /usr/local/lib/textlab
 sudo install -m 0755 deploy/scripts/*.sh /usr/local/lib/textlab/
+sudo install -m 0644 deploy/docker/compose.yaml /usr/local/lib/textlab/compose.yaml
 ```
 
 `/etc/textlab/backup.env` 至少包含：
@@ -110,50 +141,66 @@ TEXT_LAB_RESTORE_DATABASE_URL=postgresql://<restore-role>:<password>@127.0.0.1:5
 
 ## 发布与回滚
 
-每个 release 必须在独立目录中准备完整后端虚拟环境、模型 artifact 与前端 `out/`，不能先覆盖 `current` 再安装依赖。
+每个 release 必须在独立目录中准备前端 `out/` 与后端镜像归档 `backend-image.tar.gz`，不能先覆盖 `current` 再替换产物。GitHub Actions 完成构建、测试与镜像打包后，由 `deployer` 上传；迁移与镜像加载由 root 发布脚本执行。
+
+`/etc/textlab/migrate.env` 通过 `docker run --env-file` 传入迁移容器，必须是**纯 `KEY=VALUE` 行**（不要写 `export`，不要给值加引号），至少包含 `DATABASE_URL`。首次切换前需核对现有文件格式。
 
 带迁移发布：
 
 ```bash
 sudo /usr/local/lib/textlab/activate-release.sh \
   --release "$GITHUB_SHA" \
+  --image-tag "textlab-backend:$GITHUB_SHA" \
   --apply-migrations \
   --backup-file /var/backups/textlab/<recent>.dump
 ```
 
-自动发布可让脚本先生成并验证最新备份：
+自动发布可让脚本先生成并验证最新备份（当前 `.github/workflows/deploy.yml` 使用该方式）：
 
 ```bash
 sudo /usr/local/lib/textlab/activate-release.sh \
   --release "$GITHUB_SHA" \
+  --image-tag "textlab-backend:$GITHUB_SHA" \
   --apply-migrations \
   --create-backup
 ```
 
-脚本会拒绝超过 48 小时的备份或无法通过 `pg_restore --list` 的dump，随后执行：
+脚本会拒绝超过 48 小时的备份或无法通过 `pg_restore --list` 的 dump，随后执行：
 
-1. Alembic `upgrade head`，失败则不改 `current`。
-2. 原子切换 `/opt/textlab/current`。
-3. 重启 `textlab-api` 与 `textlab-worker`。
-4. 等待两个服务 active 且 `/api/health/ready` 返回成功。
-5. 失败时切回上一 release 并重启，报告回滚状态。
+1. 校验 `/usr/local/lib/textlab/compose.yaml` 为 root 所有且不可被组/其他用户写入。
+2. `docker load` 加载 release 镜像归档，并校验 `--image-tag` 对应镜像存在。
+3. 将镜像标签原子写入 `<release>/image.env`。
+4. 以只读、无特权、uid `10001` 的临时容器执行 `alembic upgrade head`；失败则不改 `current`。
+5. 原子切换 `/opt/textlab/current`。
+6. 依次重启 `textlab-api` 与 `textlab-worker`（systemd 包装单元调用 `docker compose up -d --force-recreate`）。
+7. 等待两个服务 active、容器运行中且 `/api/health/ready` 返回成功。
+8. 失败时切回上一 release（其 `image.env` 与本地镜像标签仍在），重启并检查就绪。
 
-> 首次切换到本次重写版本时，现有线上旧 release 没有 `/api/health/ready`，且
-> 不认识新 schema，不能把它当作自动回滚目标。首次切换前必须在隔离环境完成
-> 备份、迁移、故障演练和恢复演练；脚本的代码回滚仅适用于两个兼容 release。
+> 首次从 venv 运行时切换到容器运行时时，上一 release 没有 `image.env` 和容器镜像，脚本会提示自动回滚不可用。首次切换需在维护窗口内完成备份、隔离环境演练并准备人工回退步骤；systemd 单元此时已指向容器运行时，旧 venv release 不能直接由新单元拉起。
 
 紧急回滚且确认 schema 向后兼容时：
 
 ```bash
 sudo /usr/local/lib/textlab/activate-release.sh \
-  --release "<previous-release-id>" \
+  --release "<previous-container-release-id>" \
+  --image-tag "textlab-backend:<previous-container-release-id>" \
   --skip-migrations \
   --confirm-skip-migrations
 ```
 
-当前 `0001`/`0002` 迁移不能盲目 downgrade；若 schema 已发生破坏性变化，应恢复到升级前备份，而不是仅切换代码。
+当前 `0001`/`0002` 迁移不能盲目 downgrade；若 schema 已发生破坏性变化，应恢复到升级前备份，而不是仅切换代码。镜像标签会保留在本地 Docker 中，清理旧 release 目录时不要误删仍需回滚的镜像；磁盘空间有限时可先确认保留策略再 `docker image rm`。
 
-## 上线前检查表
+## 容器化切换前待办（需人工确认）
+
+- [ ] 在服务器安装 Docker Engine 与 compose 插件（高影响操作，执行前单独确认）。
+- [ ] 安装 root-owned `/usr/local/lib/textlab/compose.yaml`、更新后的 `activate-release.sh` 与 systemd API/worker 单元，执行 `systemd-analyze verify`。
+- [ ] 核对 `/etc/textlab/migrate.env`、`/etc/textlab/backend.env` 为纯 `KEY=VALUE` 格式。
+- [ ] 完成最新生产备份，并在隔离库验证可恢复。
+- [ ] 维护窗口内执行首次容器发布，验证 `/api/health/ready`、真实分析任务、worker 日志与容器资源/安全参数（非 root、只读根文件系统、cap drop、内存上限）。
+- [ ] 记录首次切换的人工回滚步骤，并完成一次故意使 readiness 失败的容器回滚演练。
+- [ ] 观察一段时间后确认沙箱主机内存是否可收紧/放宽 compose 的 256 MiB / 192 MiB 上限。
+
+## 上线前检查表（2026-12-15 venv 运行时记录）
 
 - [x] 在隔离 PostgreSQL 16 上完成备份、恢复到独立库和计数核对。
 - [x] `nginx -t` 通过，并对响应头、限流、API 白名单、日志不含 query string 做外部检查。

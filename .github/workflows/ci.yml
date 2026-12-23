@@ -181,3 +181,52 @@ jobs:
           name: playwright-failure-artifacts
           path: output/playwright
           if-no-files-found: ignore
+
+  backend-image:
+    name: Backend container image
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Validate compose configuration
+        run: |
+          TEXT_LAB_IMAGE=textlab-backend:ci \
+          TEXT_LAB_BACKEND_ENV=/dev/null \
+            docker compose -f deploy/docker/compose.yaml config >/dev/null
+
+      - name: Build backend image
+        run: docker build --file deploy/docker/backend.Dockerfile --tag textlab-backend:ci .
+
+      - name: Verify model inference inside image
+        run: |
+          docker run --rm -i --network none \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --user 10001:10001 --entrypoint python \
+            textlab-backend:ci - > /tmp/container-check.log <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          from textlab.models.base import ModelInfo
+          from textlab.models.char_linear import CharHashedLogisticRegression
+
+          path = Path("artifacts/char-linear-multidomain-v1.json")
+          model = CharHashedLogisticRegression(
+              ModelInfo(
+                  version="char-linear-multidomain-v1",
+                  display_name="container-check",
+                  backend="char_linear",
+                  artifact_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                  active=False,
+                  metrics={},
+              ),
+              path,
+          )
+          model.load()
+          prediction = model.predict("服务很好，整体非常满意。")
+          assert prediction.label in {"偏积极", "中性", "偏消极"}
+          print("container-model-ok", prediction.label, prediction.score)
+          PY
+          cat /tmp/container-check.log
+          grep -q '^container-model-ok ' /tmp/container-check.log

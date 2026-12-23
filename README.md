@@ -3,6 +3,7 @@
 隐私优先的中文文本批量分析工作台。
 
 > 当前状态：新版已通过 GitHub Actions 质量门禁并自动发布到 https://asdfq.de5.net；生产数据库迁移、备份恢复演练与线上闭环验证已完成。
+> 后端部署模板已切换为容器镜像运行时（`deploy/docker/`）；线上服务器切换到容器运行时需按 `deploy/README.md` 人工确认后执行。
 > 本地验收、远端 CI 与上线过程记录见 `docs/repairs/` 和各阶段文档。
 
 ## 项目定位
@@ -196,7 +197,7 @@ npm audit --audit-level=high
 
 队列基准由 `backend/scripts/benchmark_queue.py` 运行，只接受名称包含 `test` 或 `benchmark` 的隔离数据库；本地基准结果见 [reports/queue-eval/report.md](reports/queue-eval/report.md)。
 
-`.github/workflows/ci.yml` 在 Pull Request、推送到 `main` 和手动触发时执行后端测试与队列 benchmark、前端单测/构建/审计、Playwright Chromium E2E。CI 成功后由 `.github/workflows/deploy.yml` 执行备份、迁移、原子切换与公网验收。
+`.github/workflows/ci.yml` 在 Pull Request、推送到 `main` 和手动触发时执行后端测试与队列 benchmark、前端单测/构建/审计、Playwright Chromium E2E，以及后端容器镜像构建、compose 校验与容器内模型推理自检。CI 成功后由 `.github/workflows/deploy.yml` 构建后端镜像、备份、迁移、原子切换与公网验收。
 
 ## 情感分析模型
 
@@ -231,7 +232,7 @@ backend/scripts/         队列基准脚本
 backend/tests/           后端单元/PostgreSQL 集成测试
 docs/phases/             各阶段问题、决策、解决思路与验收记录
 docs/repairs/            测试与工程缺口修复过程记录
-deploy/                  Nginx、systemd、备份恢复与原子发布模板（已应用）
+deploy/                  Nginx、systemd、备份恢复、原子发布与容器部署模板
 .github/workflows/        CI 与生产发布工作流
 ```
 
@@ -242,6 +243,7 @@ deploy/                  Nginx、systemd、备份恢复与原子发布模板（�
 - [阶段 3：异步批量任务](docs/phases/phase-3-async-batch-jobs.md)
 - [阶段 4：看板与作品集交付](docs/phases/phase-4-dashboard-evaluation-and-release.md)
 - [阶段 6：回归全栈主线](docs/phases/phase-6-fullstack-mainline.md)
+- [阶段 7：后端容器化部署](docs/phases/phase-7-containerized-backend.md)
 
 完整规划见 [PROJECT_IMPROVEMENT_PLAN.md](PROJECT_IMPROVEMENT_PLAN.md)。
 

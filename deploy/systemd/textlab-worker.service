@@ -1,22 +1,20 @@
 [Unit]
-Description=TextLab analysis worker
-After=network-online.target postgresql.service
-Wants=network-online.target
+Description=TextLab analysis worker container
+After=network-online.target docker.service postgresql.service textlab-api.service
+Wants=network-online.target docker.service
+Requires=docker.service
 
 [Service]
-Type=simple
-User=textlab
-Group=textlab
-WorkingDirectory=/opt/textlab/current/backend
-EnvironmentFile=/etc/textlab/backend.env
-Environment=WORKER_INPROCESS=false
-Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/textlab/current/backend/.venv/bin/python -m textlab.worker
-Restart=on-failure
-RestartSec=3
-TimeoutStartSec=45
-TimeoutStopSec=25
-UMask=0077
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/textlab/current
+# The root process is only the docker compose client; the worker itself runs
+# in the container as uid/gid 10001 with a read-only root filesystem, all
+# capabilities dropped, no-new-privileges, and no swap or extra memory.
+ExecStart=/usr/bin/docker compose --env-file /opt/textlab/current/image.env -f /usr/local/lib/textlab/compose.yaml -p textlab up -d --no-build --force-recreate worker
+ExecStop=/usr/bin/docker compose --env-file /opt/textlab/current/image.env -f /usr/local/lib/textlab/compose.yaml -p textlab stop -t 25 worker
+TimeoutStartSec=60
+TimeoutStopSec=35
 
 NoNewPrivileges=true
 PrivateTmp=true
@@ -32,13 +30,7 @@ RestrictNamespaces=true
 LockPersonality=true
 CapabilityBoundingSet=
 AmbientCapabilities=
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-
-# 640M leaves room for rollback to SnowNLP (about 408 MiB peak) while still
-# bounding runaway memory. Tighten after production observation if desired.
-MemoryHigh=512M
-MemoryMax=640M
-TasksMax=64
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
 WantedBy=multi-user.target
