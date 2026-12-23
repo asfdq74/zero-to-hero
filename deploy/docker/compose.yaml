@@ -1,0 +1,80 @@
+# Runtime topology for the TextLab backend container image.
+#
+# Installed root-owned at /usr/local/lib/textlab/compose.yaml and started by
+# systemd units. /opt/textlab/current/image.env is written by
+# activate-release.sh and selects the immutable image tag for the active
+# release, so rollback only needs to switch the release symlink back.
+name: textlab
+
+services:
+  api:
+    image: ${TEXT_LAB_IMAGE:?TEXT_LAB_IMAGE must be set by /opt/textlab/current/image.env}
+    pull_policy: never
+    container_name: textlab-api
+    network_mode: host
+    env_file:
+      - ${TEXT_LAB_BACKEND_ENV:-/etc/textlab/backend.env}
+    environment:
+      WORKER_INPROCESS: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1.0
+    restart: unless-stopped
+    stop_grace_period: 20s
+    command: ["fastapi", "run", "--host", "127.0.0.1", "--port", "8000"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=2)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    image: ${TEXT_LAB_IMAGE:?TEXT_LAB_IMAGE must be set by /opt/textlab/current/image.env}
+    pull_policy: never
+    container_name: textlab-worker
+    network_mode: host
+    env_file:
+      - ${TEXT_LAB_BACKEND_ENV:-/etc/textlab/backend.env}
+    environment:
+      WORKER_INPROCESS: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 1.0
+    restart: unless-stopped
+    stop_grace_period: 25s
+    command: ["python", "-m", "textlab.worker"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

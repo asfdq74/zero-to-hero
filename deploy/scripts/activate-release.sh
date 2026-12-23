@@ -5,16 +5,21 @@ umask 077
 usage() {
     cat >&2 <<'EOF'
 Usage:
-  sudo activate-release.sh --release <id> --apply-migrations --create-backup
-  sudo activate-release.sh --release <id> --apply-migrations --backup-file <dump>
-  sudo activate-release.sh --release <id> --skip-migrations --confirm-skip-migrations
+  sudo activate-release.sh --release <id> --image-tag <tag> --apply-migrations --create-backup
+  sudo activate-release.sh --release <id> --image-tag <tag> --apply-migrations --backup-file <dump>
+  sudo activate-release.sh --release <id> --image-tag <tag> --skip-migrations --confirm-skip-migrations
 
 The release directory must already exist at /opt/textlab/releases/<id> with:
-  backend/.venv/bin/python
-  backend/alembic.ini
   out/index.html
+  backend-image.tar.gz
 
---apply-migrations uses root-only /etc/textlab/migrate.env and requires a recent
+The image archive is loaded into the local Docker daemon and must contain the
+tag passed with --image-tag. The tag is written to <release>/image.env, which
+the systemd units pass to the root-owned compose runtime template at
+/usr/local/lib/textlab/compose.yaml.
+
+--apply-migrations runs `alembic upgrade head` in an ephemeral hardened
+container using root-only /etc/textlab/migrate.env and requires a recent
 pg_restore-readable backup file. --create-backup first runs
 textlab-backup.service and uses the newest verified dump. --skip-migrations is
 for emergency rollback only and requires both explicit confirmation flags.
@@ -26,7 +31,10 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
     exit 1
 fi
 
+compose_file="/usr/local/lib/textlab/compose.yaml"
+
 release_id=""
+image_tag=""
 migration_action=""
 backup_file=""
 create_backup=0
@@ -37,6 +45,10 @@ while (($# > 0)); do
         --release)
             shift
             release_id="${1:-}"
+            ;;
+        --image-tag)
+            shift
+            image_tag="${1:-}"
             ;;
         --apply-migrations)
             migration_action="apply"
@@ -70,6 +82,26 @@ done
 if [[ -z "$release_id" || ! "$release_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
     echo "invalid or missing --release id" >&2
     usage
+    exit 2
+fi
+
+if [[ -z "$image_tag" || ! "$image_tag" =~ ^textlab-backend:[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    echo "invalid or missing --image-tag (expected textlab-backend:<release-id>)" >&2
+    usage
+    exit 2
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "docker is required but was not found in PATH" >&2
+    exit 2
+fi
+
+if [[ ! -f "$compose_file" || -L "$compose_file" ]]; then
+    echo "missing root-owned compose runtime template: $compose_file" >&2
+    exit 2
+fi
+if [[ "$(stat -c '%u' "$compose_file")" != "0" ]] || (( 0$(stat -c '%a' "$compose_file") & 0022 )); then
+    echo "compose runtime template must be root-owned and not writable by group/others: $compose_file" >&2
     exit 2
 fi
 
@@ -118,11 +150,11 @@ new_release="$releases_root/$release_id"
 current_link="/opt/textlab/current"
 next_link="/opt/textlab/.current.next"
 
-if [[ ! -d "$new_release/backend" || ! -d "$new_release/out" ]]; then
+if [[ ! -d "$new_release/out" || ! -f "$new_release/backend-image.tar.gz" ]]; then
     echo "release directory is incomplete: $new_release" >&2
     exit 2
 fi
-if [[ ! -x "$new_release/backend/.venv/bin/python" || ! -f "$new_release/out/index.html" || ! -f "$new_release/backend/alembic.ini" ]]; then
+if [[ ! -f "$new_release/out/index.html" ]]; then
     echo "release entrypoints are incomplete: $new_release" >&2
     exit 2
 fi
@@ -138,15 +170,46 @@ if [[ -L "$current_link" ]]; then
     previous_release="$(readlink -f "$current_link" || true)"
 fi
 
+previous_image=""
+if [[ -n "$previous_release" && -f "$previous_release/image.env" ]]; then
+    previous_image="$(
+        sed -n 's/^TEXT_LAB_IMAGE=//p' "$previous_release/image.env" | head -n 1
+    )"
+fi
+if [[ -n "$previous_release" && -d "$previous_release" && "$previous_release" != "$new_release" ]]; then
+    if [[ -z "$previous_image" ]] \
+        || [[ ! "$previous_image" =~ ^textlab-backend:[A-Za-z0-9][A-Za-z0-9._-]*$ ]] \
+        || ! docker image inspect "$previous_image" >/dev/null 2>&1; then
+        echo "warning: previous release has no loaded container image; automatic rollback is unavailable" >&2
+        previous_image=""
+    fi
+else
+    previous_image=""
+fi
+
+echo "loading_image tag=$image_tag"
+docker load --input "$new_release/backend-image.tar.gz"
+if ! docker image inspect "$image_tag" >/dev/null 2>&1; then
+    echo "image tag not present after load: $image_tag" >&2
+    exit 1
+fi
+
+image_env_tmp="$(mktemp "$new_release/.image.env.XXXXXX")"
+printf 'TEXT_LAB_IMAGE=%s\n' "$image_tag" > "$image_env_tmp"
+chmod 0600 "$image_env_tmp"
+mv -f -- "$image_env_tmp" "$new_release/image.env"
+
 if [[ "$migration_action" == "apply" ]]; then
-    set -a
-    # shellcheck disable=SC1091
-    source /etc/textlab/migrate.env
-    set +a
-    (
-        cd "$new_release/backend"
-        "$new_release/backend/.venv/bin/alembic" upgrade head
-    )
+    docker run --rm \
+        --network host \
+        --env-file /etc/textlab/migrate.env \
+        --user 10001:10001 \
+        --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+        --cap-drop ALL \
+        --security-opt no-new-privileges:true \
+        "$image_tag" \
+        alembic upgrade head
     echo "migrations_applied release=$release_id"
 else
     echo "warning: migration step explicitly skipped for release=$release_id" >&2
@@ -159,7 +222,11 @@ switch_release() {
 }
 
 restart_services() {
-    systemctl restart textlab-api.service textlab-worker.service
+    systemctl restart textlab-api.service && systemctl restart textlab-worker.service
+}
+
+container_running() {
+    [[ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null || true)" == "true" ]]
 }
 
 wait_until_ready() {
@@ -167,6 +234,8 @@ wait_until_ready() {
     for attempt in $(seq 1 30); do
         if systemctl is-active --quiet textlab-api.service \
             && systemctl is-active --quiet textlab-worker.service \
+            && container_running textlab-api \
+            && container_running textlab-worker \
             && curl -fsS --max-time 2 http://127.0.0.1:8000/api/health/ready >/dev/null; then
             return 0
         fi
@@ -177,20 +246,20 @@ wait_until_ready() {
 
 switch_release "$new_release"
 if restart_services && wait_until_ready; then
-    echo "release_ok release=$release_id"
+    echo "release_ok release=$release_id image=$image_tag"
     exit 0
 fi
 
 echo "release failed readiness checks; attempting rollback" >&2
-if [[ -n "$previous_release" && -d "$previous_release" ]]; then
+if [[ -n "$previous_release" && -d "$previous_release" && -n "$previous_image" ]]; then
     switch_release "$previous_release"
     if restart_services && wait_until_ready; then
-        echo "rollback_ok release=$(basename "$previous_release")" >&2
+        echo "rollback_ok release=$(basename "$previous_release") image=$previous_image" >&2
     else
         echo "rollback failed; services require manual intervention" >&2
     fi
 else
     systemctl stop textlab-worker.service textlab-api.service || true
-    echo "no previous release available; services stopped" >&2
+    echo "no containerized previous release available; services stopped" >&2
 fi
 exit 1

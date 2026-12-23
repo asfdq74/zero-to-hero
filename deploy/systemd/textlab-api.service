@@ -1,25 +1,23 @@
 [Unit]
-Description=TextLab API
-After=network-online.target postgresql.service
-Wants=network-online.target
+Description=TextLab API container
+After=network-online.target docker.service postgresql.service
+Wants=network-online.target docker.service
+Requires=docker.service
 
 [Service]
-Type=simple
-User=textlab
-Group=textlab
-WorkingDirectory=/opt/textlab/current/backend
-EnvironmentFile=/etc/textlab/backend.env
-Environment=WORKER_INPROCESS=false
-Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/textlab/current/backend/.venv/bin/fastapi run --host 127.0.0.1 --port 8000
-Restart=on-failure
-RestartSec=3
-TimeoutStartSec=45
-TimeoutStopSec=20
-UMask=0077
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/textlab/current
+# The root process is only the docker compose client; the API itself runs in
+# the container as uid/gid 10001 with a read-only root filesystem, all
+# capabilities dropped, no-new-privileges, and no swap or extra memory.
+ExecStart=/usr/bin/docker compose --env-file /opt/textlab/current/image.env -f /usr/local/lib/textlab/compose.yaml -p textlab up -d --no-build --force-recreate api
+ExecStop=/usr/bin/docker compose --env-file /opt/textlab/current/image.env -f /usr/local/lib/textlab/compose.yaml -p textlab stop -t 20 api
+TimeoutStartSec=60
+TimeoutStopSec=30
 
-# The API process only needs read access to the active release and network access
-# to loopback PostgreSQL. No application data is written to the filesystem.
+# Sandbox for the compose client; the container has its own isolation in
+# /usr/local/lib/textlab/compose.yaml.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
@@ -34,13 +32,7 @@ RestrictNamespaces=true
 LockPersonality=true
 CapabilityBoundingSet=
 AmbientCapabilities=
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-
-# Sized for the API and the active char-nb model. Re-evaluate if SnowNLP is
-# restored as the active model.
-MemoryHigh=256M
-MemoryMax=384M
-TasksMax=64
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
 WantedBy=multi-user.target

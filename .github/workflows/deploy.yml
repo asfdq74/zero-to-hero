@@ -51,13 +51,15 @@ jobs:
           test -s out/history.html
           test -s out/dashboard.html
 
-      - name: 准备前后端不可变产物
+      - name: 构建后端镜像与前端静态产物
         run: |
-          BACKEND_TAR="$RUNNER_TEMP/textlab-backend.tar.gz"
+          IMAGE_TAG="textlab-backend:$RELEASE_ID"
+          BACKEND_IMAGE_TAR="$RUNNER_TEMP/textlab-backend-image.tar.gz"
           FRONTEND_TAR="$RUNNER_TEMP/textlab-frontend.tar.gz"
-          git archive --format=tar.gz --output="$BACKEND_TAR" HEAD backend
+          docker build --file deploy/docker/backend.Dockerfile --tag "$IMAGE_TAG" .
+          docker save "$IMAGE_TAG" | gzip -1 > "$BACKEND_IMAGE_TAR"
           tar -C out -czf "$FRONTEND_TAR" .
-          echo "BACKEND_TAR=$BACKEND_TAR" >> "$GITHUB_ENV"
+          echo "BACKEND_IMAGE_TAR=$BACKEND_IMAGE_TAR" >> "$GITHUB_ENV"
           echo "FRONTEND_TAR=$FRONTEND_TAR" >> "$GITHUB_ENV"
 
       - name: 准备受限部署账号的 SSH 连接
@@ -72,7 +74,7 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
-      - name: 上传并准备 release 虚拟环境
+      - name: 上传后端镜像与前端 release
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
@@ -80,18 +82,13 @@ jobs:
           set -euo pipefail
           server="$DEPLOY_USER@$DEPLOY_HOST"
           release="/opt/textlab/releases/$RELEASE_ID"
-          ssh "$server" "mkdir -p '$release/backend' '$release/out'"
-          scp "$BACKEND_TAR" "$server:$release/backend.tar.gz"
+          ssh "$server" "mkdir -p '$release/out'"
+          scp "$BACKEND_IMAGE_TAR" "$server:$release/backend-image.tar.gz"
           scp "$FRONTEND_TAR" "$server:$release/frontend.tar.gz"
           ssh "$server" "
             set -euo pipefail
-            tar -xzf '$release/backend.tar.gz' -C '$release'
-            rm -- '$release/backend.tar.gz'
             tar -xzf '$release/frontend.tar.gz' -C '$release/out'
             rm -- '$release/frontend.tar.gz'
-            cd '$release/backend'
-            python3 -m venv .venv
-            .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
           "
 
       - name: 备份、迁移、切换并等待 readiness
@@ -100,7 +97,7 @@ jobs:
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
         run: |
           ssh "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n /usr/local/lib/textlab/activate-release.sh --release '$RELEASE_ID' --apply-migrations --create-backup"
+            "sudo -n /usr/local/lib/textlab/activate-release.sh --release '$RELEASE_ID' --image-tag 'textlab-backend:$RELEASE_ID' --apply-migrations --create-backup"
 
       - name: 验证公网服务
         run: |
