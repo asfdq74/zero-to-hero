@@ -29,16 +29,19 @@
 | 首次切换如何回滚 | 明确提示上一 venv release 无容器镜像，自动回滚不可用 | 新旧运行时单元不兼容，需维护窗口与人工回退步骤 |
 | 容器日志与内存 | Docker `json-file` 轮转（10 MiB × 3），API 256 MiB / worker 192 MiB 且禁用 swap | 适配小内存主机，当前轻量模型实测峰值 RSS 69.2 MiB |
 
-## 验收与未执行项
+## 验收与上线记录
 
-仓库侧已完成：
+2026-12-23 首次容器化发布完成：
 
-- `bash -n deploy/scripts/*.sh` 语法检查通过；
-- compose、workflow YAML 解析通过（本地环境无 Docker，未本地构建镜像）；
-- `deploy/README.md` 与阶段文档已记录操作边界与人工切换清单。
+- 服务器安装 `docker.io 29.1.3` 与 `docker-compose-v2 2.40.3`，安装 root-owned compose 模板、新版 `activate-release.sh`、systemd 单元与 `/etc/textlab/docker-config`，旧 venv 服务在切换前保持运行。
+- 首次发布（`d9600dd`，run `51271900051`）在重启 API 时失败：`ProtectHome=true` 隐藏了 `/root/.docker/config.json`，Docker CLI 无法正常发现 compose 插件并报 `unknown flag: --env-file`。单元保留全部沙箱指令，新增空目录 `DOCKER_CONFIG=/etc/textlab/docker-config` 后恢复。
+- 修复后发布（`118078d`，run `51273952839`）成功：镜像加载、备份、迁移、软链切换、容器就绪与公网验收全部通过；当前 release 镜像标签与 `image.env` 一致。
+- 容器验收：`textlab-api` 与 `textlab-worker` 均以 `10001:10001`、只读根文件系统、`cap_drop=ALL`、`no-new-privileges`、host 网络运行；API 健康检查 healthy，实测内存 API ≈123.3 MiB / 256 MiB、worker ≈87.05 MiB / 192 MiB。
+- 合成闭环：通过公网创建单条分析任务返回 202，worker 处理成功并写入 `model_version=char-linear-multidomain-v1`，随后删除该历史记录返回 200。
+- CI 的 `backend-image`、后端测试、前端测试与浏览器 E2E 均通过；备份在发布前生成并通过 `pg_restore --list` 校验。
 
-尚未执行（需人工确认的高影响操作）：
+尚未执行：
 
-- 在 GitHub Actions 远端运行 `backend-image` 任务；
-- 在生产服务器安装 Docker Engine/compose 插件、安装新单元与 compose 模板；
-- 首次容器发布、容器内真实分析闭环验收与容器回滚演练。
+- 故意使 readiness 失败并验证自动回滚到上一容器化 release 的演练；
+- 旧 release 目录与旧镜像的保留/清理策略；当前每个镜像约 638 MiB，需按磁盘预算定期清理非回滚目标；
+- 远端对象存储备份 hook 与外部 uptime/SLO 告警。
